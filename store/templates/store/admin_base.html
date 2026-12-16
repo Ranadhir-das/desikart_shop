@@ -1,0 +1,197 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#111215">
+    <title>{% block title %}Admin Studio — DesiKart{% endblock %}</title>
+
+    <link rel="icon" type="image/svg+xml" href="{% static 'store/img/favicon.svg' %}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'store/img/favicon-32.png' %}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'store/img/apple-touch-icon.png' %}">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{% static 'store/css/tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'store/css/admin.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="dk-admin-body">
+    <div class="dk-admin-mobile-nav" aria-label="Admin mobile navigation">
+        <a href="{% url 'admin_orders_dashboard' %}" class="dk-admin-nav-link {% if active_section == 'orders' %}is-active{% endif %}">Orders</a>
+        <a href="{% url 'admin_products_list' %}" class="dk-admin-nav-link {% if active_section == 'products' %}is-active{% endif %}">Products</a>
+        <a href="{% url 'admin_categories_manage' %}" class="dk-admin-nav-link {% if active_section == 'categories' %}is-active{% endif %}">Categories</a>
+        <a href="{% url 'admin_customers_list' %}" class="dk-admin-nav-link {% if active_section == 'customers' %}is-active{% endif %}">Customers</a>
+        <a href="{% url 'admin_reviews_list' %}" class="dk-admin-nav-link {% if active_section == 'reviews' %}is-active{% endif %}">Reviews</a>
+        <a href="{% url 'admin_recommendations_analytics' %}" class="dk-admin-nav-link {% if active_section == 'recommendations' %}is-active{% endif %}">ML AI</a>
+        <a href="{% url 'home' %}" class="dk-admin-nav-link">Storefront</a>
+    </div>
+
+    <div class="dk-admin-shell">
+        <aside class="dk-admin-sidebar" aria-label="Admin Studio sidebar">
+            <a href="{% url 'admin_orders_dashboard' %}" class="dk-admin-brand">
+                <img src="{% static 'store/img/desikart-logo-dark.svg' %}" alt="DesiKart">
+                <span class="dk-admin-studio-pill">Studio</span>
+            </a>
+
+            <nav class="dk-admin-nav-group" aria-label="Commerce operations">
+                <span class="dk-admin-nav-label">Commerce</span>
+                <a href="{% url 'admin_orders_dashboard' %}" class="dk-admin-nav-link {% if active_section == 'orders' %}is-active{% endif %}">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                    </svg>
+                    <span>Orders &amp; Analytics</span>
+                    {% if nav_pending_orders %}
+                        <span class="dk-nav-count is-gold" title="Pending orders">{{ nav_pending_orders }}</span>
+                    {% endif %}
+                </a>
+                <a href="{% url 'admin_products_list' %}" class="dk-admin-nav-link {% if active_section == 'products' %}is-active{% endif %}">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                        <path d="m3.3 7 8.7 5 8.7-5"/>
+                        <path d="M12 22V12"/>
+                    </svg>
+                    <span>Products &amp; Media</span>
+                    {% if nav_low_stock %}
+                        <span class="dk-nav-count is-warn" title="Low stock products">{{ nav_low_stock }}</span>
+                    {% endif %}
+                </a>
+                <a href="{% url 'admin_categories_manage' %}" class="dk-admin-nav-link {% if active_section == 'categories' %}is-active{% endif %}">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 6h16M4 12h16M4 18h10"/>
+                    </svg>
+                    <span>Categories</span>
+                </a>
+                <a href="{% url 'admin_customers_list' %}" class="dk-admin-nav-link {% if active_section == 'customers' %}is-active{% endif %}">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                    <span>Customers</span>
+                    {% if nav_customers_count %}
+                        <span class="dk-nav-count">{{ nav_customers_count }}</span>
+                    {% endif %}
+                </a>
+                <a href="{% url 'admin_reviews_list' %}" class="dk-admin-nav-link {% if active_section == 'reviews' %}is-active{% endif %}">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                    </svg>
+                    <span>Reviews</span>
+                    {% if nav_reviews_count %}
+                        <span class="dk-nav-count">{{ nav_reviews_count }}</span>
+                    {% endif %}
+                </a>
+            </nav>
+
+            <nav class="dk-admin-nav-group" aria-label="Intelligence">
+                <span class="dk-admin-nav-label">Intelligence</span>
+                <a href="{% url 'admin_recommendations_analytics' %}" class="dk-admin-nav-link {% if active_section == 'recommendations' %}is-active{% endif %}">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                    </svg>
+                    <span>Recommender AI</span>
+                </a>
+            </nav>
+
+            <nav class="dk-admin-nav-group" aria-label="Quick actions">
+                <span class="dk-admin-nav-label">Quick Actions</span>
+                <a href="{% url 'admin_product_create' %}" class="dk-admin-nav-link">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <line x1="12" y1="5" x2="12" y2="19"/>
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    <span>Add New Product</span>
+                </a>
+                <a href="{% url 'admin_orders_export_csv' %}" class="dk-admin-nav-link">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    <span>Export Orders CSV</span>
+                </a>
+                <a href="/admin/" class="dk-admin-nav-link">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4"/>
+                    </svg>
+                    <span>Django Admin</span>
+                </a>
+            </nav>
+
+            <div class="dk-admin-sidebar-foot">
+                <a href="{% url 'home' %}" class="dk-admin-nav-link">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m15 18-6-6 6-6"/>
+                    </svg>
+                    <span>View Live Store</span>
+                </a>
+                <form method="POST" action="{% url 'user_logout' %}" style="margin: 0;">
+                    {% csrf_token %}
+                    <button type="submit" class="dk-admin-nav-link" style="width: 100%; border: none; background: transparent; cursor: pointer; text-align: left;">
+                        <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                            <polyline points="16 17 21 12 16 7"/>
+                            <line x1="21" y1="12" x2="9" y2="12"/>
+                        </svg>
+                        <span>Sign Out</span>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <div class="dk-admin-main">
+            <header class="dk-admin-topbar">
+                <h1 class="dk-admin-title">{% block page_heading %}Operations{% endblock %}</h1>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    {% block topbar_actions %}{% endblock %}
+                    <span class="dk-admin-user-pill">
+                        <span class="dk-admin-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+                        <span>{{ user.first_name|default:user.username }}</span>
+                    </span>
+                </div>
+            </header>
+
+            <main class="dk-admin-content">
+                {% if messages %}
+                <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: var(--sp-5);" role="status" aria-live="polite">
+                    {% for message in messages %}
+                        <div class="dk-alert dk-alert-{% if 'error' in message.tags %}danger{% elif 'warning' in message.tags %}warning{% elif 'info' in message.tags %}info{% else %}success{% endif %}">
+                            <span>{{ message }}</span>
+                            <button type="button" class="dk-alert-close" data-dismiss-alert aria-label="Dismiss">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% block admin_content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <!-- Native Confirmation Dialog (replaces window.confirm) -->
+    <dialog id="dkAdminConfirmDialog" class="dk-modal" aria-labelledby="dkConfirmTitle">
+        <div class="dk-modal-head">
+            <h2 id="dkConfirmTitle" style="font-family: var(--font-display); font-size: 16px; font-weight: 800; margin: 0;">Confirm action</h2>
+        </div>
+        <div class="dk-modal-body">
+            <p id="dkConfirmMessage" style="font-size: 14px; color: var(--ink-secondary); margin: 0;"></p>
+        </div>
+        <div class="dk-modal-foot">
+            <button type="button" id="dkConfirmCancel" class="dk-btn dk-btn-secondary dk-btn-sm" autofocus>Cancel</button>
+            <button type="button" id="dkConfirmProceed" class="dk-btn dk-btn-danger dk-btn-sm">Confirm</button>
+        </div>
+    </dialog>
+
+    <script src="{% static 'store/js/admin.js' %}" defer></script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

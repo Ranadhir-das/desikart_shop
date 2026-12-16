@@ -1,74 +1,125 @@
 {% extends 'store/base.html' %}
-{% block title %}Desi Kart | My Shopping Cart{% endblock %}
+
+{% block title %}Shopping Cart — DesiKart{% endblock %}
 
 {% block content %}
-<div class="container" style="margin-top: 40px;">
-    <h3 style="font-weight: 700; color: #212121; margin-bottom: 25px;">Shopping Cart</h3>
+<div class="fk-container">
+    {% if cart_items %}
+    <div class="fk-two-col">
+        <div class="fk-white-card">
+            <div class="fk-band-head">
+                <h1 class="fk-band-title" style="font-size: 18px;">My Cart ({{ total_items }})</h1>
+                <a href="{% url 'home' %}" style="font-size: 13px; font-weight: 600; color: var(--fk-blue);">Continue Shopping</a>
+            </div>
 
-    {% if cart.items.all %}
-    <div class="row">
-        <!-- Cart Items List -->
-        <div class="col-md-8">
-            <div style="background: #ffffff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
-                {% for item in cart.items.all %}
-                <div class="row" style="margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #f0f0f0;">
-                    <div class="col-sm-2 text-center">
-                        <img src="{{ item.product.image.url }}" alt="{{ item.product.name }}" style="max-height: 80px; max-width: 100%; object-fit: contain;">
-                    </div>
-                    <div class="col-sm-6">
-                        <h4 style="font-weight: 600; color: #212121; margin-top: 0;">{{ item.product.name }}</h4>
-                        <p class="text-muted" style="font-size: 12px; margin-bottom: 5px;">Category: {{ item.product.category.name }}</p>
-                        <a href="{% url 'update_cart_quantity' item.id 'remove' %}" style="color: #d32f2f; text-decoration: none; font-size: 13px; font-weight: 600;">
-                            Remove Item
+            <div style="padding: 8px 20px;">
+                {% for item in cart_items %}
+                <div class="fk-cart-row">
+                    <a href="{% url 'product_detail' item.product.id %}" class="fk-cart-thumb">
+                        {% if item.product.image %}
+                            <img src="{{ item.product.image.url }}" alt="{{ item.product.name }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                        {% endif %}
+                    </a>
+
+                    <div style="min-width: 0;">
+                        <span class="fk-card-cat">{{ item.product.category.name }}</span>
+                        <a href="{% url 'product_detail' item.product.id %}" style="display: block; font-size: 15px; font-weight: 600; margin: 2px 0 8px;">
+                            {{ item.product.name }}
                         </a>
+
+                        <div class="fk-price-block" style="margin-bottom: 8px;">
+                            <span class="fk-price-now" style="font-size: 16px;">₹{{ item.product.effective_price }}</span>
+                            {% if item.product.discount_price %}
+                                <span class="fk-price-mrp">₹{{ item.product.price }}</span>
+                                <span class="fk-price-off">{{ item.product.discount_percentage }}% off</span>
+                            {% endif %}
+                        </div>
+
+                        {% if not item.product.is_available or item.quantity > item.product.stock %}
+                            <p class="dk-field-error" style="margin: 0 0 8px;">
+                                Only {{ item.product.stock }} left in stock — reduce quantity before placing order.
+                            </p>
+                        {% endif %}
+
+                        <div style="display: flex; align-items: center; gap: 16px; margin-top: 10px; flex-wrap: wrap;">
+                            <div style="display: inline-flex; align-items: center; gap: 6px;">
+                                <form method="POST" action="{% url 'update_cart_quantity' item.id 'decrement' %}" style="margin: 0;">
+                                    {% csrf_token %}
+                                    <button type="submit" aria-label="Decrease quantity" style="width: 28px; height: 28px; border-radius: 50%; border: 1px solid #c2c6d0; background: #fff; font-weight: 700; cursor: pointer;">&minus;</button>
+                                </form>
+                                <span class="mono" style="min-width: 34px; text-align: center; border: 1px solid #c2c6d0; border-radius: 2px; padding: 3px 8px; font-size: 13px; font-weight: 600;">{{ item.quantity }}</span>
+                                <form method="POST" action="{% url 'update_cart_quantity' item.id 'increment' %}" style="margin: 0;">
+                                    {% csrf_token %}
+                                    <button type="submit" aria-label="Increase quantity" {% if item.quantity >= item.product.stock %}disabled{% endif %} style="width: 28px; height: 28px; border-radius: 50%; border: 1px solid #c2c6d0; background: #fff; font-weight: 700; cursor: pointer;">+</button>
+                                </form>
+                            </div>
+
+                            <form method="POST" action="{% url 'update_cart_quantity' item.id 'remove' %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <button type="submit" style="background: none; border: none; padding: 0; font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--ink-primary); cursor: pointer;">
+                                    Remove
+                                </button>
+                            </form>
+                        </div>
                     </div>
-                    <div class="col-sm-4 text-right">
-                        <!-- Quantity Modifiers -->
-                        <div style="display: inline-flex; align-items: center; border: 1px solid #e0e0e0; border-radius: 4px; margin-bottom: 10px; background: #fff;">
-                            <a href="{% url 'update_cart_quantity' item.id 'decrement' %}" style="text-decoration: none; padding: 5px 10px; border: 1px solid #ccc; color: #333;">-</a>
-                            <span style="padding: 5px 15px; border-top: 1px solid #ccc; border-bottom: 1px solid #ccc;">{{ item.quantity }}</span> 
-                            <a href="{% url 'update_cart_quantity' item.id 'increment' %}" style="text-decoration: none; padding: 5px 10px; border: 1px solid #ccc; color: #333;">+</a>
-                        </div>
-                        <div style="font-size: 16px; font-weight: 600; color: #212121;">
-                            ₹{{ item.subtotal }}
-                        </div>
+
+                    <div class="fk-cart-subtotal-col">
+                        <div class="mono" style="font-size: 17px; font-weight: 700;">₹{{ item.subtotal }}</div>
+                        <div style="font-size: 12px; color: var(--fk-green); font-weight: 600; margin-top: 4px;">FREE Delivery</div>
                     </div>
                 </div>
                 {% endfor %}
             </div>
-        </div>
 
-        <!-- Order Summary Side Card -->
-        <div class="col-md-4">
-            <div style="background: #ffffff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
-                <h4 style="font-weight: 700; border-bottom: 1px solid #f0f0f0; padding-bottom: 10px; margin-top: 0; color: #878787; text-transform: uppercase; font-size: 13px;">Price Details</h4>
-                
-                <div style="display: flex; justify-content: space-between; margin: 15px 0; font-size: 15px;">
-                    <span>Price ({{ cart.total_items }} items)</span>
-                    <span>₹{{ cart.total_price }}</span>
-                </div>
-                <div style="display: flex; justify-content: space-between; margin: 15px 0; font-size: 15px;">
-                    <span>Delivery Charges</span>
-                    <span style="color: #388e3c; font-weight: 600;">FREE</span>
-                </div>
-                
-                <div style="border-top: 1px dashed #e0e0e0; padding-top: 15px; margin-top: 15px; display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; color: #212121;">
-                    <span>Total Amount</span>
-                    <span>₹{{ cart.total_price }}</span>
-                </div>
-                
-                <a href="{% url 'checkout' %}" class="btn btn-primary btn-block" style="background-color: #fb641b; border: none; font-weight: 600; padding: 12px; border-radius: 4px; margin-top: 20px; font-size: 15px; text-transform: uppercase; text-decoration: none; text-align: center; display: block;">
-                    Place Order
-                </a>
+            <div class="fk-cart-place-bar">
+                {% if has_stock_issues %}
+                    <button type="button" class="dk-btn dk-btn-secondary dk-btn-lg" disabled>
+                        Resolve Stock Issues First
+                    </button>
+                {% else %}
+                    <a href="{% url 'checkout' %}" class="dk-btn dk-btn-buy dk-btn-lg" style="min-width: 220px;">
+                        Place Order
+                    </a>
+                {% endif %}
             </div>
         </div>
+
+        <aside class="fk-white-card" style="position: sticky; top: 76px;">
+            <div class="fk-card-section-head">Price Details</div>
+            <div class="fk-price-summary-body">
+                <div class="dk-summary-row">
+                    <span>Price ({{ total_items }} item{{ total_items|pluralize }})</span>
+                    <span class="mono">₹{{ mrp_total }}</span>
+                </div>
+                {% if total_savings > 0 %}
+                <div class="dk-summary-row">
+                    <span>Discount</span>
+                    <span class="mono" style="color: var(--fk-green); font-weight: 600;">&minus; ₹{{ total_savings }}</span>
+                </div>
+                {% endif %}
+                <div class="dk-summary-row">
+                    <span>Delivery Charges</span>
+                    <span style="color: var(--fk-green); font-weight: 700;">FREE</span>
+                </div>
+
+                <div class="dk-summary-total">
+                    <span>Total Amount</span>
+                    <span class="mono">₹{{ total_price }}</span>
+                </div>
+
+                {% if total_savings > 0 %}
+                    <div class="fk-savings-banner">
+                        You will save ₹{{ total_savings }} on this order
+                    </div>
+                {% endif %}
+            </div>
+        </aside>
     </div>
     {% else %}
-    <div class="text-center" style="padding: 60px 0; background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;">
-        <i class="fa fa-shopping-cart" style="font-size: 56px; color: #dbdbdb; margin-bottom: 15px;"></i>
-        <h4 style="font-weight: 600; color: #212121;">Your cart is empty!</h4>
-        <p class="text-muted" style="font-size: 13px; margin-bottom: 20px;">Add items to it now to shop.</p>
-        <a href="{% url 'home' %}" class="btn btn-primary" style="background-color: #2874f0; border: none; padding: 10px 25px; font-weight: 600; border-radius: 4px; text-decoration: none;">Shop Now</a>
+    <div class="fk-white-card" style="margin-top: 16px; text-align: center; padding: 64px 24px;">
+        <h1 style="font-size: 20px; font-weight: 700; margin: 0 0 8px;">Your cart is empty</h1>
+        <p style="font-size: 14px; color: var(--ink-muted); margin: 0 0 22px;">Add items to it now to start shopping on DesiKart.</p>
+        <a href="{% url 'home' %}" class="dk-btn dk-btn-primary dk-btn-lg">Shop Now</a>
     </div>
     {% endif %}
 </div>

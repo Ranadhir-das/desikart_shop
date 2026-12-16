@@ -1,0 +1,199 @@
+{% extends 'store/admin_base.html' %}
+
+{% block title %}Products &amp; Media — DesiKart Studio{% endblock %}
+{% block page_heading %}Products &amp; Media Studio{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'admin_product_create' %}" class="dk-btn dk-btn-gold dk-btn-sm">+ Add Product</a>
+{% endblock %}
+
+{% block admin_content %}
+<section class="dk-kpi-grid">
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Catalog Products</span>
+            <span class="dk-kpi-icon is-cobalt" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ total_catalog_count }}</span>
+        <span class="dk-kpi-meta">{{ products|length }} matching current filter</span>
+    </div>
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Gallery Photos</span>
+            <span class="dk-kpi-icon is-gold" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="m21 15-5-5L5 19"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ total_gallery_photos }}</span>
+        <span class="dk-kpi-meta">Extra multi-angle shots attached</span>
+    </div>
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Low Stock (&le;5)</span>
+            <span class="dk-kpi-icon" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ low_stock_count }}</span>
+        <span class="dk-kpi-meta">Use +5 pill below to restock fast</span>
+    </div>
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Out of Stock</span>
+            <span class="dk-kpi-icon" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ out_of_stock_count }}</span>
+        <span class="dk-kpi-meta">{{ hidden_count }} hidden from storefront</span>
+    </div>
+</section>
+
+<section class="dk-admin-card">
+    <div class="dk-admin-card-head">
+        <h2 class="dk-admin-card-title">Product Inventory</h2>
+
+        <form method="GET" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0;">
+            {% if stock_filter %}<input type="hidden" name="stock_filter" value="{{ stock_filter }}">{% endif %}
+            <select name="category" class="dk-input" style="width: auto; min-height: 36px; padding: 4px 12px;" onchange="this.form.submit()" aria-label="Filter by category">
+                <option value="">All departments</option>
+                {% for cat in all_categories %}
+                    <option value="{{ cat.slug }}" {% if selected_category == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+                {% endfor %}
+            </select>
+            <input type="search" name="q" value="{{ search_query }}" class="dk-input" style="width: 220px; min-height: 36px;" placeholder="Search products..." aria-label="Search products">
+            <button type="submit" class="dk-btn dk-btn-secondary dk-btn-sm">Filter</button>
+        </form>
+    </div>
+
+    <div class="dk-tab-row" style="margin-bottom: var(--sp-4);">
+        <a href="?{% if selected_category %}category={{ selected_category|urlencode }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}{% endif %}" class="dk-tab-pill {% if not stock_filter %}is-active{% endif %}">
+            <span>All</span>
+            <span class="dk-tab-count">{{ total_catalog_count }}</span>
+        </a>
+        <a href="?stock_filter=low{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="dk-tab-pill {% if stock_filter == 'low' %}is-active{% endif %}">
+            <span>Low Stock</span>
+            <span class="dk-tab-count">{{ low_stock_count }}</span>
+        </a>
+        <a href="?stock_filter=oos{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="dk-tab-pill {% if stock_filter == 'oos' %}is-active{% endif %}">
+            <span>Out of Stock</span>
+            <span class="dk-tab-count">{{ out_of_stock_count }}</span>
+        </a>
+        <a href="?stock_filter=discount{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="dk-tab-pill {% if stock_filter == 'discount' %}is-active{% endif %}">
+            <span>On Deal</span>
+            <span class="dk-tab-count">{{ on_discount_count }}</span>
+        </a>
+        <a href="?stock_filter=hidden{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="dk-tab-pill {% if stock_filter == 'hidden' %}is-active{% endif %}">
+            <span>Hidden</span>
+            <span class="dk-tab-count">{{ hidden_count }}</span>
+        </a>
+    </div>
+
+    {% if products %}
+    <div class="dk-table-wrap" tabindex="0" role="region" aria-label="Products catalog table">
+        <table class="dk-table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Department</th>
+                    <th>Price</th>
+                    <th>Stock &amp; Restock</th>
+                    <th>Gallery</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr>
+                    <td data-label="Product">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <div style="width: 48px; height: 48px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--hairline); padding: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                {% if p.image %}
+                                    <img src="{{ p.image.url }}" alt="{{ p.name }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                                {% endif %}
+                            </div>
+                            <div style="min-width: 0;">
+                                <a href="{% url 'admin_product_edit' p.id %}" style="font-weight: 600; color: var(--ink-primary);">{{ p.name }}</a>
+                                <div style="font-size: 12px; color: var(--ink-muted);">
+                                    {% if p.total_reviews > 0 %}
+                                        <span style="color: var(--dk-gold-ink);">&#9733;</span> {{ p.average_rating }} ({{ p.total_reviews }})
+                                    {% else %}
+                                        No ratings yet
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td data-label="Department" style="color: var(--ink-secondary);">{{ p.category.name }}</td>
+                    <td data-label="Price" class="mono">
+                        <strong>₹{{ p.effective_price }}</strong>
+                        {% if p.discount_price %}
+                            <div style="font-size: 11.5px; color: var(--ink-muted); text-decoration: line-through;">₹{{ p.price }}</div>
+                        {% endif %}
+                    </td>
+                    <td data-label="Stock">
+                        <div style="display: inline-flex; align-items: center; gap: 6px;">
+                            <span class="dk-badge {% if p.stock == 0 %}dk-badge-danger{% elif p.stock <= 5 %}dk-badge-warning{% else %}dk-badge-success{% endif %} mono">
+                                {{ p.stock }}
+                            </span>
+                            <form method="POST" action="{% url 'admin_product_quick_restock' p.id %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <input type="hidden" name="delta" value="5">
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button type="submit" class="dk-inline-pill-btn" title="Quickly add 5 units">+5</button>
+                            </form>
+                        </div>
+                    </td>
+                    <td data-label="Gallery">
+                        <span class="dk-badge dk-badge-neutral mono">
+                            {{ p.gallery_images.all|length|add:1 }} photo{{ p.gallery_images.all|length|add:1|pluralize }}
+                        </span>
+                    </td>
+                    <td data-label="Status">
+                        <form method="POST" action="{% url 'admin_product_toggle_visibility' p.id %}" style="margin: 0;">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button
+                                type="submit"
+                                class="dk-badge {% if p.is_available %}dk-badge-success{% else %}dk-badge-neutral{% endif %}"
+                                style="border: none; cursor: pointer;"
+                                title="Click to toggle storefront visibility"
+                            >
+                                <span class="dk-badge-dot"></span>
+                                {% if p.is_available %}Live{% else %}Hidden{% endif %}
+                            </button>
+                        </form>
+                    </td>
+                    <td data-label="Actions">
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <a href="{% url 'admin_product_edit' p.id %}" class="dk-btn dk-btn-secondary dk-btn-sm">Edit</a>
+                            <a href="{% url 'product_detail' p.id %}" target="_blank" class="dk-btn dk-btn-ghost dk-btn-sm">View</a>
+                            <form
+                                method="POST"
+                                action="{% url 'admin_product_delete' p.id %}"
+                                style="margin: 0;"
+                                data-confirm-title="Delete product"
+                                data-confirm-message="Delete '{{ p.name }}'? Past customer orders will keep their saved item history."
+                                data-confirm-label="Delete product"
+                            >
+                                {% csrf_token %}
+                                <button type="submit" class="dk-btn dk-btn-danger dk-btn-sm">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <div style="text-align: center; padding: 48px 16px;">
+            <p style="font-size: 15px; font-weight: 600; margin: 0 0 8px;">No products match this filter</p>
+            <a href="{% url 'admin_products_list' %}" class="dk-btn dk-btn-secondary dk-btn-sm">Reset Filters</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

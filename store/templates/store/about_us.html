@@ -1,0 +1,63 @@
+{% extends 'store/base.html' %}
+
+{% block title %}About Us — DesiKart{% endblock %}
+
+{% block content %}
+<div class="fk-container">
+    <section class="fk-info-hero">
+        <span class="ud-slide-kicker" style="color: var(--dk-gold); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em;">Our Story</span>
+        <h1 class="fk-info-hero-title">Smart, Honest Everyday Shopping Built for India</h1>
+        <p class="fk-info-hero-sub">
+            DesiKart brings together dependable apparel, electronics, home essentials, and botanical personal care — powered by real-time recommendations, verified buyer reviews, and zero-surprise Cash on Delivery.
+        </p>
+        <div class="fk-info-stats">
+            <div class="fk-info-stat">
+                <span class="mono">{{ catalog_count }}+</span>
+                <small>Curated Products</small>
+            </div>
+            <div class="fk-info-stat">
+                <span class="mono">{{ category_count }}</span>
+                <small>Core Departments</small>
+            </div>
+            <div class="fk-info-stat">
+                <span class="mono">5</span>
+                <small>ML Recommendation Models</small>
+            </div>
+            <div class="fk-info-stat">
+                <span class="mono">100%</span>
+                <small>Verified Buyer Reviews</small>
+            </div>
+        </div>
+    </section>
+
+    <section class="fk-info-grid">
+        <article class="fk-white-card" style="padding: 24px;">
+            <h2 style="font-size: 18px; font-weight: 700; margin: 0 0 10px; color: var(--ink-primary);">Personalized Discovery</h2>
+            <p style="font-size: 14px; color: var(--ink-secondary); line-height: 1.65; margin: 0;">
+                Our in-house recommendation engine combines TF-IDF product matching, collaborative filtering, budget-aware category scoring, and market-basket co-occurrence so you spend less time scrolling and more time discovering great value.
+            </p>
+        </article>
+
+        <article class="fk-white-card" style="padding: 24px;">
+            <h2 style="font-size: 18px; font-weight: 700; margin: 0 0 10px; color: var(--ink-primary);">Instant Price-Drop &amp; Order Alerts</h2>
+            <p style="font-size: 14px; color: var(--ink-secondary); line-height: 1.65; margin: 0;">
+                Leave an item in your cart and we automatically alert you via email the moment its price drops. Every order status milestone — Confirmed, Packed, Shipped, and Delivered — arrives straight in your inbox.
+            </p>
+        </article>
+
+        <article class="fk-white-card" style="padding: 24px;">
+            <h2 style="font-size: 18px; font-weight: 700; margin: 0 0 10px; color: var(--ink-primary);">Built by Engineers Who Care</h2>
+            <p style="font-size: 14px; color: var(--ink-secondary); line-height: 1.65; margin: 0;">
+                Crafted in Asansol, West Bengal by Ranadhir, Deepak &amp; Souvik. Have feedback or partnership inquiries? Reach us anytime at
+                <a href="mailto:{{ support_email }}" style="color: var(--fk-blue); font-weight: 600;">{{ support_email }}</a>
+                or call <span class="mono">{{ support_phone }}</span>.
+            </p>
+        </article>
+    </section>
+
+    <div style="text-align: center; margin-top: 24px;">
+        <a href="{% url 'home' %}" class="dk-btn dk-btn-primary dk-btn-lg">Explore DesiKart Store</a>
+        <a href="{% url 'contact_us' %}" class="dk-btn dk-btn-secondary dk-btn-lg" style="margin-left: 10px;">Contact Support</a>
+    </div>
+</div>
+{% endblock %}

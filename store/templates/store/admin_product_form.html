@@ -1,0 +1,186 @@
+{% extends 'store/admin_base.html' %}
+
+{% block title %}{% if is_edit %}Edit {{ product.name }}{% else %}New Product{% endif %} — Desi Kart Studio{% endblock %}
+{% block page_heading %}{% if is_edit %}Edit product &amp; gallery{% else %}Create new product{% endif %}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'admin_products_list' %}" class="dk-btn dk-btn-secondary dk-btn-sm">All products</a>
+{% if is_edit and product %}
+    <a href="{% url 'product_detail' product.id %}" target="_blank" class="dk-btn dk-btn-ghost dk-btn-sm">Preview on store</a>
+{% endif %}
+{% endblock %}
+
+{% block admin_content %}
+<form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="dk-form-grid">
+        <!-- Left: Core Product Fields -->
+        <div class="dk-admin-card">
+            <div class="dk-admin-card-head">
+                <h2 class="dk-admin-card-title">Product details</h2>
+            </div>
+
+            {% if form.non_field_errors %}
+                <div class="dk-alert dk-alert-danger" style="margin-bottom: var(--sp-4);">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            {% if is_edit and cart_watchers_count > 0 %}
+                <div class="dk-watchers-banner">
+                    <svg class="dk-icon dk-icon-sm" style="color: var(--dk-gold-ink);" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                    </svg>
+                    <span>
+                        <strong>{{ cart_watchers_count }} shopper{{ cart_watchers_count|pluralize }}</strong> currently have this product in their cart &mdash; lowering the price will automatically send them a Price Drop email alert.
+                    </span>
+                </div>
+            {% endif %}
+
+            <div class="dk-field">
+                <label for="{{ form.name.id_for_label }}" class="dk-label">Product name</label>
+                {{ form.name }}
+                {% for error in form.name.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+            </div>
+
+            <div class="dk-form-row-2">
+                <div class="dk-field">
+                    <label for="{{ form.category.id_for_label }}" class="dk-label">Category</label>
+                    {{ form.category }}
+                    {% for error in form.category.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+                </div>
+
+                <div class="dk-field">
+                    <label for="{{ form.stock.id_for_label }}" class="dk-label">Stock quantity</label>
+                    {{ form.stock }}
+                    {% for error in form.stock.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+                </div>
+            </div>
+
+            <div class="dk-form-row-2">
+                <div class="dk-field">
+                    <label for="{{ form.price.id_for_label }}" class="dk-label">Regular price (₹)</label>
+                    {{ form.price }}
+                    {% for error in form.price.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+                </div>
+
+                <div class="dk-field">
+                    <label for="{{ form.discount_price.id_for_label }}" class="dk-label">Discount price (₹, optional)</label>
+                    {{ form.discount_price }}
+                    {% for error in form.discount_price.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+                </div>
+            </div>
+
+            <div class="dk-field">
+                <label for="{{ form.description.id_for_label }}" class="dk-label">Description</label>
+                {{ form.description }}
+                {% for error in form.description.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+            </div>
+
+            <div class="dk-field" style="flex-direction: row; align-items: center; gap: 10px;">
+                {{ form.is_available }}
+                <label for="{{ form.is_available.id_for_label }}" class="dk-label" style="margin: 0; color: var(--ink-primary);">
+                    Visible on storefront
+                </label>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: var(--sp-5);">
+                <button type="submit" class="dk-btn dk-btn-primary">
+                    {% if is_edit %}Save changes{% else %}Create product{% endif %}
+                </button>
+                <a href="{% url 'admin_products_list' %}" class="dk-btn dk-btn-secondary">Cancel</a>
+            </div>
+        </div>
+
+        <!-- Right: Cover Photo & Multi-Image Gallery Studio -->
+        <div style="display: flex; flex-direction: column; gap: var(--sp-5);">
+            <div class="dk-admin-card">
+                <div class="dk-admin-card-head">
+                    <h2 class="dk-admin-card-title">Primary cover image</h2>
+                </div>
+
+                {% if is_edit and product.image %}
+                    <div style="height: 180px; border-radius: var(--r-md); background: var(--bg-subtle); border: 1px solid var(--hairline); padding: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: var(--sp-4);">
+                        <img src="{{ product.image.url }}" alt="{{ product.name }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                    </div>
+                {% endif %}
+
+                <div class="dk-field" style="margin-bottom: 0;">
+                    <label for="{{ form.image.id_for_label }}" class="dk-label">
+                        {% if is_edit %}Replace cover image (optional){% else %}Upload primary cover image{% endif %}
+                    </label>
+                    {{ form.image }}
+                    {% for error in form.image.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+                    <span class="dk-field-hint">JPG, PNG, or WEBP up to 5 MB.</span>
+                </div>
+            </div>
+
+            <div class="dk-admin-card">
+                <div class="dk-admin-card-head">
+                    <div>
+                        <h2 class="dk-admin-card-title">Additional gallery images</h2>
+                        <span style="font-size: 12px; color: var(--ink-muted);">Upload multiple product angles at once</span>
+                    </div>
+                </div>
+
+                <div id="dkGalleryDropzone" class="dk-dropzone" role="button" tabindex="0" aria-label="Select multiple product gallery images">
+                    <svg class="dk-icon" style="width: 24px; height: 24px; margin: 0 auto 8px; color: var(--accent);" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    <div style="font-size: 14px; font-weight: 500; margin-bottom: 4px;">
+                        Drop images here or click to browse
+                    </div>
+                    <div style="font-size: 12px; color: var(--ink-muted);">
+                        Select multiple JPG, PNG, or WEBP photos (max 5 MB each)
+                    </div>
+                </div>
+
+                <input
+                    id="dkGalleryFileInput"
+                    type="file"
+                    name="gallery_images"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    class="dk-sr-only"
+                >
+
+                <!-- Live previews of queued uploads -->
+                <div id="dkGalleryPreviewGrid" class="dk-media-grid" aria-live="polite"></div>
+            </div>
+        </div>
+    </div>
+</form>
+
+{% if is_edit and gallery_images %}
+<section class="dk-admin-card" style="margin-top: var(--sp-6);">
+    <div class="dk-admin-card-head">
+        <div>
+            <h2 class="dk-admin-card-title">Saved gallery images ({{ gallery_images|length }})</h2>
+            <span style="font-size: 12px; color: var(--ink-muted);">Displayed in the 3D multi-image viewer on the product page</span>
+        </div>
+    </div>
+
+    <div class="dk-media-grid">
+        {% for img in gallery_images %}
+            <div class="dk-media-tile">
+                <img src="{{ img.image.url }}" alt="{{ img.alt_text|default:product.name }}">
+                <form
+                    method="POST"
+                    action="{% url 'admin_product_image_delete' product.id img.id %}"
+                    style="margin: 0;"
+                    data-confirm-title="Remove gallery image"
+                    data-confirm-message="Remove this angle from {{ product.name }}?"
+                    data-confirm-label="Remove image"
+                >
+                    {% csrf_token %}
+                    <button type="submit" class="dk-media-delete" aria-label="Delete gallery image">&times;</button>
+                </form>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}

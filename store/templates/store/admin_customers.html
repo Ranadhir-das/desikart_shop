@@ -1,0 +1,135 @@
+{% extends 'store/admin_base.html' %}
+
+{% block title %}Customers Directory — DesiKart Studio{% endblock %}
+{% block page_heading %}Customer Directory{% endblock %}
+
+{% block admin_content %}
+<section class="dk-kpi-grid" aria-label="Customer metrics">
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Registered Accounts</span>
+            <span class="dk-kpi-icon is-cobalt" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ total_customers }}</span>
+        <span class="dk-kpi-meta">Total users on DesiKart</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Active Buyers</span>
+            <span class="dk-kpi-icon is-green" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ active_buyers }}</span>
+        <span class="dk-kpi-meta">Shoppers with &ge;1 order</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Saved Addresses</span>
+            <span class="dk-kpi-icon is-gold" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ saved_addresses }}</span>
+        <span class="dk-kpi-meta">Fast-checkout profiles ready</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Avg Buyer LTV</span>
+            <span class="dk-kpi-icon" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">₹{{ avg_ltv }}</span>
+        <span class="dk-kpi-meta">Average lifetime spend per buyer</span>
+    </div>
+</section>
+
+<section class="dk-admin-card">
+    <div class="dk-admin-card-head">
+        <div>
+            <h2 class="dk-admin-card-title">Customers ({{ customers|length }})</h2>
+            <span style="font-size: 12px; color: var(--ink-muted);">Sorted by lifetime value (non-cancelled orders)</span>
+        </div>
+
+        <form method="GET" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0;">
+            <input
+                type="search"
+                name="q"
+                value="{{ search_query }}"
+                class="dk-input"
+                style="width: 260px; min-height: 36px;"
+                placeholder="Search name, email, phone, city..."
+                aria-label="Search customers"
+            >
+            <button type="submit" class="dk-btn dk-btn-secondary dk-btn-sm">Search</button>
+            {% if search_query %}
+                <a href="{% url 'admin_customers_list' %}" class="dk-btn dk-btn-ghost dk-btn-sm">Reset</a>
+            {% endif %}
+        </form>
+    </div>
+
+    {% if customers %}
+    <div class="dk-table-wrap" tabindex="0" role="region" aria-label="Customers table">
+        <table class="dk-table">
+            <thead>
+                <tr>
+                    <th>Customer</th>
+                    <th>Contact &amp; Location</th>
+                    <th style="text-align: right;">Orders</th>
+                    <th style="text-align: right;">Lifetime Spend</th>
+                    <th style="text-align: right;">Reviews</th>
+                    <th>Joined</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in customers %}
+                <tr>
+                    <td data-label="Customer">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span class="dk-admin-avatar" style="flex-shrink: 0;">{{ c.first_name|default:c.username|slice:":1"|upper }}</span>
+                            <div>
+                                <div style="font-weight: 600;">
+                                    {{ c.get_full_name|default:c.username }}
+                                    {% if c.is_staff %}
+                                        <span class="dk-badge dk-badge-info" style="margin-left: 4px;">Staff</span>
+                                    {% endif %}
+                                </div>
+                                <div class="mono" style="font-size: 12px; color: var(--ink-muted);">@{{ c.username }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td data-label="Contact">
+                        <div style="font-size: 13px;">{{ c.email|default:"No email" }}</div>
+                        {% if c.profile.phone_number or c.profile.city %}
+                            <div style="font-size: 12px; color: var(--ink-muted);">
+                                {% if c.profile.phone_number %}<span class="mono">{{ c.profile.phone_number }}</span>{% endif %}
+                                {% if c.profile.city %} &middot; {{ c.profile.city }}{% if c.profile.zip_code %} ({{ c.profile.zip_code }}){% endif %}{% endif %}
+                            </div>
+                        {% else %}
+                            <div style="font-size: 12px; color: var(--ink-muted);">No saved address yet</div>
+                        {% endif %}
+                    </td>
+                    <td data-label="Orders" class="mono" style="text-align: right; font-weight: 600;">{{ c.order_count }}</td>
+                    <td data-label="Lifetime Spend" class="mono" style="text-align: right; font-weight: 700;">₹{{ c.total_spent }}</td>
+                    <td data-label="Reviews" class="mono" style="text-align: right;">{{ c.review_count }}</td>
+                    <td data-label="Joined" style="font-size: 12.5px; color: var(--ink-muted); white-space: nowrap;">
+                        {{ c.date_joined|date:"d M Y" }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <div style="text-align: center; padding: 48px 16px; color: var(--ink-muted);">
+            No matching customers found.
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

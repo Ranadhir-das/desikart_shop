@@ -1,429 +1,258 @@
 {% load static %}
-<style>
-    /* =========================================================================
-       DESI KART NAVIGATION CONTROLLER BASE
-       ========================================================================= */
-    .fk-nav-wrapper {
-        font-family: 'Segoe UI', Roboto, Arial, sans-serif;
-        background: #27ae60;
-        width: 100%;
-        position: sticky;
-        top: 0;
-        z-index: 1000;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    .fk-top-row {
-        max-width: 1300px;
-        margin: 0 auto;
-        padding: 10px 16px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 15px;
-        position: relative;
-    }
-    .fk-logo-area a {
-        text-decoration: none !important;
-    }
-    .fk-logo-area h1 {
-        font-size: 18px;
-        font-weight: 700;
-        color: #ffffff;
-        margin: 0;
-        font-style: italic;
-        letter-spacing: 0.5px;
-    }
-    .fk-search-container {
-        flex-grow: 1;
-        max-width: 600px;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
-    .fk-search-container form {
-        display: flex;
-        align-items: center;
-        background: #ffffff;
-        border-radius: 25px;
-        width: 100%;
-        padding: 0 8px;
-        box-shadow: 0 1px 2px 0 rgba(0,0,0,0.2);
-    }
-    .fk-search-container input[type="search"] {
-        border: none !important;
-        background: #ffffff !important;
-        width: 100%;
-        height: 36px;
-        border-radius: 25px;
-        font-size: 14px;
-        outline: none;
-        color: #212121;
-    }
-    .fk-search-container .search-btn {
-        background: #ffffff !important;
-        border: none !important;
-        color: #27ae60 !important;
-        font-size: 15px;
-        cursor: pointer;
-    }
-    
-    .mobile-cart-link {
-        color: #ffffff !important;
-        font-size: 18px;
-        text-decoration: none !important;
-        padding: 5px;
-    }
-    .fk-actions .dropdown-menu::before {
-        content: '';
-        position: absolute;
-        top: -12px; /* Adjust this to match the height of your gap */
-        left: 0;
-        width: 100%;
-        height: 12px;
-        background: transparent;
-    }
-
-    /* Animated Morphing Hamburger to Black X Button */
-    .fk-hamburger {
-        display: none;
-        background: transparent;
-        border: none;
-        width: 24px;
-        height: 20px;
-        position: relative;
-        cursor: pointer;
-        outline: none;
-        padding: 0;
-        z-index: 1100;
-    }
-    .fk-hamburger span {
-        display: block;
-        position: absolute;
-        height: 3px;
-        width: 100%;
-        background: #ffffff; /* White in hamburger state */
-        border-radius: 9px;
-        opacity: 1;
-        left: 0;
-        transform: rotate(0deg);
-        transition: .25s ease-in-out;
-    }
-    .fk-hamburger span:nth-child(1) { top: 0px; }
-    .fk-hamburger span:nth-child(2) { top: 8px; }
-    .fk-hamburger span:nth-child(3) { top: 16px; }
-
-    /* Morphing and changing color into a crisp BLACK 'X' when active */
-    .fk-hamburger.open span {
-        background: #000000 !important; /* Changes X color to clear black */
-    }
-    .fk-hamburger.open span:nth-child(1) { top: 8px; transform: rotate(135deg); }
-    .fk-hamburger.open span:nth-child(2) { opacity: 0; left: -60px; }
-    .fk-hamburger.open span:nth-child(3) { top: 8px; transform: rotate(-135deg); }
-
-    /* Desktop Links Row */
-    .fk-actions {
-        display: flex;
-        align-items: center;
-        gap: 24px;
-        list-style: none;
-        margin: 0;
-        padding: 0;
-    }
-    .fk-actions > li > a {
-        color: #ffffff !important;
-        font-weight: 600;
-        font-size: 15px;
-        text-decoration: none !important;
-    }
-    .fk-actions .dropdown-menu {
-        border: none !important;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.15) !important;
-        margin-top: 2px !important;
-        background: #ffffff !important;
-    }
-    .fk-actions .dropdown-menu a {
-        color: #212121 !important;
-        display: block;
-        padding: 10px 20px;
-        text-decoration: none;
-        font-weight: 500;
-    }
-
-    /* Sub-navbar category list styles */
-    .fk-bottom-divider { background: #ffffff; border-bottom: 1px solid #e0e0e0; }
-    .fk-bottom-row { max-width: 1300px; margin: 0 auto; }
-    .fk-categories-nav {
-        display: flex;
-        align-items: center;
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        overflow-x: auto;
-        white-space: nowrap;
-    }
-    .fk-categories-nav::-webkit-scrollbar { display: none; }
-    .fk-categories-nav > li > a {
-        display: block;
-        padding: 12px 20px !important;
-        color: #212121 !important;
-        font-weight: 500;
-        font-size: 14px;
-        text-decoration: none !important;
-    }
-
-    /* =========================================================================
-       RESPONSIVE FLOATING MINI CARD DROPDOWN (MOBILE FIXES)
-       ========================================================================= */
-    /* Responsive override for mobile screens */
-    @media (max-width: 768px) {
-        .fk-actions .dropdown-menu {
-            position: absolute !important;
-            top: 45px !important; /* Forces it below the header bar path */
-            right: 10px !important;
-            left: auto !important;
-            width: 180px !important;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.2) !important;
-            z-index: 99999 !important;
-        }
-    }
-    @media (max-width: 768px) {
-        .fk-hamburger { display: block; }
-        
-        /* Revamped menu: Compact, floating right card instead of empty full screen */
-        .fk-actions {
-            position: absolute;
-            top: 55px;
-            right: 12px;
-            width: 200px; /* Reduced width */
-            height: auto; /* Height adapts perfectly to link numbers */
-            background: #ffffff;
-            border-radius: 8px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
-            border: 1px solid #e0e0e0;
-            flex-direction: column;
-            align-items: flex-start;
-            padding: 8px 0;
-            gap: 0;
-            opacity: 0;
-            visibility: hidden;
-            transform: translateY(-10px);
-            transition: all 0.2s ease-in-out; /* Smooth pop-down transition */
-            z-index: 1050;
-        }
-        
-        /* Active open trigger pop action state */
-        .fk-actions.show {
-            opacity: 1;
-            visibility: visible;
-            transform: translateY(0);
-        }
-        
-        .fk-actions > li {
-            width: 100%;
-            border-bottom: none;
-        }
-        .fk-actions > li > a {
-            color: #212121 !important;
-            padding: 12px 20px;
-            display: block;
-            width: 100%;
-            font-size: 14px;
-        }
-        .fk-actions > li > a:hover {
-            background: #f5f7fa;
-        }
-        
-        /* Mobile inline sub-dropdown menus links formatting */
-        /* =========================================================================
-           UNIFIED DROPDOWN RESPONSIVE ENGINE (PURE CSS)
-           ========================================================================= */
-        
-        /* 1. Desktop Mode (Screens wider than 768px) */
-        @media (min-width: 769px) {
-            .fk-actions .dropdown:hover .dropdown-menu {
-                display: block !important;
-            }
-        }
-        
-        /* 2. Mobile Touch Mode (Screens 768px and smaller) */
-        @media (max-width: 768px) {
-            /* Prevent the menu from overlapping your search bar */
-            .fk-actions .dropdown-menu {
-                position: absolute !important;
-                top: 100% !important; /* Drops it safely right below the username */
-                right: 0 !important;
-                left: auto !important;
-                float: right !important;
-                width: 170px !important;
-                min-width: 170px !important;
-                margin-top: 5px !important;
-                box-shadow: 0 8px 24px rgba(0,0,0,0.15) !important;
-                background-color: #ffffff !important;
-                border: 1px solid #ddd !important;
-                z-index: 99999 !important;
-            }
-        
-            /* Keeps individual list layout styling clean inside the mobile dropdown box */
-            .fk-actions .dropdown-menu li a {
-                padding: 10px 15px !important;
-                color: #333333 !important;
-                display: block !important;
-            }
-        }
-
-        /* Completely invisible layout overlay layer (No blur, no darkening background) */
-        .drawer-backdrop {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: transparent; /* Changed to completely clear */
-            z-index: 1040;
-        }
-        .drawer-backdrop.show { display: block; }
-
-        /* Document row alignment order presets */
-        .fk-top-row {
-            flex-wrap: wrap;
-            padding: 10px 14px;
-        }
-        .fk-logo-area { order: 1; }
-        .fk-hamburger { order: 3; }
-        .fk-search-container {
-            order: 4;
-            width: 100%;
-            max-width: 100%;
-            margin-top: 6px;
-        }
-    }
-</style>
-
-<div class="fk-nav-wrapper">
-    <div class="fk-top-row">
-        <!-- Logo Section -->
-        <div class="fk-logo-area">
-            <a href="/"><h1>DesiKart</h1></a>
-        </div>
-
-        <!-- Search Bar Container + Pinned Cart Icon -->
-        <!-- Search Bar Container + Pinned Cart Icon -->
-        <div class="fk-search-container">
-            <form action="{% url 'home' %}" method="GET" style="margin:0;">
-                <!-- Changed method to GET so users can share search results via URL -->
-                <input type="search" name="search_query" value="{{ search_query|default:'' }}" placeholder="Search for products, brands and more" required>
-                <button type="submit" class="search-btn"><i class="fa fa-search"></i></button>
-            </form>
-            
-            <a href="{% url 'cart_detail' %}" class="mobile-cart-link">
-                <i class="fa fa-shopping-cart"></i>
+<!-- Tier 1: Slim Obsidian Utility Strip -->
+<div class="ud-top-bar">
+    <div class="ud-top-bar-inner">
+        <span class="ud-top-welcome">Welcome to DesiKart &mdash; Everyday Deals Across India</span>
+        <div class="ud-top-links">
+            <a href="{% if user.is_authenticated %}{% url 'profile' %}#saved-address{% else %}{% url 'user_login' %}{% endif %}" class="ud-top-link">
+                <svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                    <circle cx="12" cy="10" r="3"/>
+                </svg>
+                <span>{% if user_pincode %}Deliver to <strong>{{ user_pincode }}</strong>{% else %}Pan-India Delivery{% endif %}</span>
             </a>
-        </div>
-
-        <!-- Morphing Hamburger Menu Trigger -->
-        <button class="fk-hamburger" id="navToggleBtn">
-            <span></span>
-            <span></span>
-            <span></span>
-        </button>
-
-        <!-- Dynamic Action Link Dropdown Card Container -->
-        <ul class="fk-actions" id="navActionsList">
-            {% if user.is_authenticated %}
-                <li class="dropdown">
-                    <a href="#" class="dropdown-toggle" data-toggle="dropdown">
-                        <i class="fa fa-user"></i> {{ user.username }} <b class="caret"></b>
-                    </a>
-                    <ul class="dropdown-menu">
-                        {% if user.is_staff %}
-                            <li><a href="{% url 'admin_orders_dashboard' %}" style="color: #2ecc71 !important; font-weight: 600;"><i class="fa fa-dashboard"></i> Admin Desk</a></li>
-                        {% endif %}
-                        <li><a href="{% url 'profile' %}">My Account</a></li>
-                        <li><a onclick="return confirm('Are you sure to log out?')" href="{% url 'user_logout' %}">Log Out</a></li>
-                    </ul>
-                </li>
-            {% else %}
-                <li><a href="{% url 'user_login' %}"><i class="fa fa-sign-in"></i> Login</a></li>
-            {% endif %}
-
-            
-                    <li><a href="#">About Us</a></li>
-                    <li><a href="#">Contact Us</a></li>
-                
-        </ul>
-    </div>
-
-    <!-- Department Navigation Banner Line -->
-    <div class="fk-bottom-divider">
-        <div class="fk-bottom-row">
-            <ul class="fk-categories-nav">
-                <!-- All Categories Reset Link -->
-                <li style="{% if not selected_category %}background: #f5f7fa;{% endif %}">
-                    <a href="{% url 'home' %}" style="color: #2874f0 !important; font-weight:700;">All Categories</a>
-                </li>
-                
-                <!-- Dynamic Category Links -->
-                {% for category in categories %}
-                    <li style="{% if selected_category == category.name %}background: #f5f7fa;{% endif %}">
-                        <a href="{% url 'home' %}?category={{ category.name }}" style="{% if selected_category == category.name %}color: #2874f0 !important; font-weight:700;{% endif %}">
-                            {{ category.name }}
-                        </a>
-                    </li>
-                {% endfor %}
-            </ul>
+            <span class="ud-top-sep" aria-hidden="true">|</span>
+            <a href="{% if user.is_authenticated %}{% url 'profile' %}#my-orders{% else %}{% url 'user_login' %}{% endif %}" class="ud-top-link">
+                <svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="1" y="3" width="15" height="13" rx="1"/>
+                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+                    <circle cx="5.5" cy="18.5" r="2.5"/>
+                    <circle cx="18.5" cy="18.5" r="2.5"/>
+                </svg>
+                <span>Track your order</span>
+            </a>
+            <span class="ud-top-sep" aria-hidden="true">|</span>
+            <a href="{% url 'home' %}?max_price=999#catalog" class="ud-top-link">
+                <svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                    <line x1="7" y1="7" x2="7.01" y2="7"/>
+                </svg>
+                <span>All Offers</span>
+            </a>
+            <span class="ud-top-sep ud-nav-label-sm-hide" aria-hidden="true">|</span>
+            <a href="{% url 'contact_us' %}" class="ud-top-link ud-nav-label-sm-hide">Support</a>
         </div>
     </div>
 </div>
 
-<!-- Transparent click capture handler layer -->
-<div class="drawer-backdrop" id="menuBackdrop"></div>
+<!-- Tier 2: Crisp White Sticky Main Header -->
+<header class="ud-header">
+    <div class="ud-header-inner">
+        <div class="ud-brand-group">
+            <a href="{% url 'home' %}" class="ud-brand" aria-label="DesiKart Home">
+                <img
+                    src="{% static 'store/img/desikart-logo.svg' %}"
+                    alt="DesiKart"
+                    class="ud-brand-logo-img"
+                    width="154"
+                    height="34"
+                >
+            </a>
+            <a href="{% url 'home' %}?sort=price_asc#catalog" class="ud-flash-badge" aria-label="View flash deals">
+                <svg class="dk-icon" style="width: 12px; height: 12px;" viewBox="0 0 24 24" aria-hidden="true">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                </svg>
+                <span>Flash Deals</span>
+            </a>
+        </div>
 
-<script>
-$(document).ready(function(){
-    if ($(window).width() > 768) {
-        $(".fk-actions .dropdown").hover(
-            function() { $('.dropdown-menu', this).stop(true, true).slideDown("fast"); },
-            function() { $('.dropdown-menu', this).stop(true, true).slideUp("fast"); }
-        );
-    }
-    
-    function toggleMobileMenu() {
-        $("#navToggleBtn").toggleClass("open");
-        $("#navActionsList").toggleClass("show");
-        $("#menuBackdrop").toggleClass("show");
-    }
+        <div class="fk-search-wrap">
+            <form action="{% url 'home' %}" method="GET" class="fk-search-form" role="search">
+                {% if selected_category %}
+                    <input type="hidden" name="category" value="{{ selected_category }}">
+                {% endif %}
+                <button type="submit" class="fk-search-btn" aria-label="Search">
+                    <svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"/>
+                        <path d="m20 20-3.5-3.5"/>
+                    </svg>
+                </button>
+                <input
+                    id="fkSearchInput"
+                    type="search"
+                    name="search_query"
+                    value="{{ search_query|default:'' }}"
+                    class="fk-search-input"
+                    placeholder="Search essentials, fashion, tech and more..."
+                    aria-label="Search products"
+                    autocomplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="fkAutocompleteList"
+                    data-autocomplete-url="{% url 'autocomplete_suggestions' %}"
+                >
+            </form>
+            <div id="fkAutocompleteList" class="fk-autocomplete-panel" role="listbox" hidden></div>
+        </div>
 
-    $("#navToggleBtn, #menuBackdrop").click(function(e) {
-        e.preventDefault();
-        toggleMobileMenu();
-    });
-});
+        <nav class="ud-nav-actions" aria-label="Store actions">
+            {% if user.is_authenticated and user.is_staff %}
+                <a href="{% url 'admin_orders_dashboard' %}" class="ud-nav-link ud-nav-link-accent" aria-label="Admin Studio">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                    </svg>
+                    <span class="ud-nav-label-sm-hide">Admin Studio</span>
+                </a>
+            {% else %}
+                <a href="{% url 'home' %}?sort=rating#catalog" class="ud-nav-link ud-nav-link-accent ud-nav-label-sm-hide">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                    </svg>
+                    <span>Top Deals</span>
+                </a>
+            {% endif %}
 
-document.addEventListener('DOMContentLoaded', function() {
-    var userBtn = document.querySelector('.fk-actions .dropdown-toggle, [data-toggle="dropdown"]');
-    var dropdownMenu = document.querySelector('.fk-actions .dropdown-menu');
+            <span class="ud-nav-divider" aria-hidden="true"></span>
 
-    if (userBtn && dropdownMenu) {
-        // Toggle menu display state on finger tap
-        userBtn.addEventListener('click', function(e) {
-            if (window.innerWidth <= 768) {
-                e.preventDefault();
-                e.stopPropagation();
-                if (dropdownMenu.style.display === 'block') {
-                    dropdownMenu.style.display = 'none';
-                } else {
-                    dropdownMenu.style.display = 'block';
-                }
-            }
-        });
+            {% if user.is_authenticated %}
+                <div class="dk-account-wrap">
+                    <button
+                        type="button"
+                        id="dkAccountTrigger"
+                        class="ud-nav-link"
+                        aria-haspopup="true"
+                        aria-expanded="false"
+                    >
+                        <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="8" r="4"/>
+                            <path d="M4 20a8 8 0 0 1 16 0"/>
+                        </svg>
+                        <span>{{ user.first_name|default:user.username }}</span>
+                        <svg class="dk-icon" style="width: 14px; height: 14px;" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6"/>
+                        </svg>
+                    </button>
 
-        // Close the menu if a user clicks anywhere else on the screen
-        document.addEventListener('click', function() {
-            if (window.innerWidth <= 768) {
-                dropdownMenu.style.display = 'none';
-            }
-        });
-    }
-});
-</script>
+                    <div id="dkAccountMenu" class="dk-account-menu" role="menu">
+                        <a href="{% url 'profile' %}" class="dk-menu-item" role="menuitem">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                                <rect x="8" y="2" width="8" height="4" rx="1"/>
+                            </svg>
+                            <span>My Orders &amp; Address</span>
+                        </a>
+                        <a href="{% url 'cart_detail' %}" class="dk-menu-item" role="menuitem">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="9" cy="20" r="1.5"/>
+                                <circle cx="18" cy="20" r="1.5"/>
+                                <path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/>
+                            </svg>
+                            <span>Full Shopping Cart</span>
+                        </a>
+                        {% if user.is_staff %}
+                            <div class="dk-menu-divider"></div>
+                            <a href="{% url 'admin_orders_dashboard' %}" class="dk-menu-item" role="menuitem">
+                                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="3" y="3" width="7" height="7" rx="1"/>
+                                    <rect x="14" y="3" width="7" height="7" rx="1"/>
+                                    <rect x="3" y="14" width="7" height="7" rx="1"/>
+                                    <rect x="14" y="14" width="7" height="7" rx="1"/>
+                                </svg>
+                                <span>Admin Studio</span>
+                            </a>
+                            <a href="{% url 'admin_products_list' %}" class="dk-menu-item" role="menuitem">
+                                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                                    <path d="m3.3 7 8.7 5 8.7-5"/>
+                                    <path d="M12 22V12"/>
+                                </svg>
+                                <span>Manage Products</span>
+                            </a>
+                            <a href="{% url 'admin_recommendations_analytics' %}" class="dk-menu-item" role="menuitem">
+                                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                                </svg>
+                                <span>Recommender AI</span>
+                            </a>
+                        {% endif %}
+                        <div class="dk-menu-divider"></div>
+                        <form method="POST" action="{% url 'user_logout' %}" style="margin: 0;">
+                            {% csrf_token %}
+                            <button type="submit" class="dk-menu-item dk-menu-item-danger" role="menuitem">
+                                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                                    <polyline points="16 17 21 12 16 7"/>
+                                    <line x1="21" y1="12" x2="9" y2="12"/>
+                                </svg>
+                                <span>Logout</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            {% else %}
+                <a href="{% url 'user_login' %}" class="ud-nav-link">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4"/>
+                        <path d="M4 20a8 8 0 0 1 16 0"/>
+                    </svg>
+                    <span>Sign Up / Sign In</span>
+                </a>
+            {% endif %}
+
+            <span class="ud-nav-divider" aria-hidden="true"></span>
+
+            <button
+                type="button"
+                class="ud-nav-link"
+                data-open-cart-drawer
+                aria-label="Open shopping cart"
+            >
+                <span class="fk-cart-icon-wrap">
+                    <svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="9" cy="20" r="1.5"/>
+                        <circle cx="18" cy="20" r="1.5"/>
+                        <path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/>
+                    </svg>
+                    <span
+                        class="fk-cart-badge"
+                        data-cart-count
+                        data-empty="{% if cart_item_count > 0 %}false{% else %}true{% endif %}"
+                    >{{ cart_item_count|default:0 }}</span>
+                </span>
+                <span class="ud-nav-label-sm-hide">Cart</span>
+            </button>
+        </nav>
+    </div>
+</header>
+
+<!-- Tier 3: Rounded Category Pill Strip -->
+<nav class="ud-cat-bar" aria-label="Departments">
+    <div class="ud-cat-bar-inner">
+        <a
+            href="{% url 'home' %}"
+            class="ud-cat-pill {% if not selected_category and request.resolver_match.url_name == 'home' and not max_price and sort_by != 'rating' %}is-active{% endif %}"
+        >
+            <span>All Deals</span>
+        </a>
+        {% for category in categories %}
+            <a
+                href="{% url 'home' %}?category={{ category.slug }}#catalog"
+                class="ud-cat-pill {% if selected_category == category.slug or selected_category == category.name %}is-active{% endif %}"
+            >
+                <span>{{ category.name }}</span>
+            </a>
+        {% endfor %}
+        <a
+            href="{% url 'home' %}?sort=rating#catalog"
+            class="ud-cat-pill {% if sort_by == 'rating' %}is-active{% endif %}"
+        >
+            <span>Top Rated</span>
+        </a>
+        <a
+            href="{% url 'home' %}?max_price=999#catalog"
+            class="ud-cat-pill {% if max_price == '999' %}is-active{% endif %}"
+        >
+            <span>Under ₹999</span>
+        </a>
+        <a
+            href="{% url 'about_us' %}"
+            class="ud-cat-pill {% if request.resolver_match.url_name == 'about_us' %}is-active{% endif %}"
+        >
+            <span>About DesiKart</span>
+        </a>
+    </div>
+</nav>

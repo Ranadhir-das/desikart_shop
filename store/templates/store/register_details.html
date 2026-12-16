@@ -1,40 +1,73 @@
 {% extends 'store/base.html' %}
+{% load static %}
+
+{% block title %}Verify Email — DesiKart{% endblock %}
 
 {% block content %}
-<div class="container" style="max-width: 450px; margin: 50px auto;">
-    <div style="background: #ffffff; padding: 30px; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.05); border: 1px solid #e0e0e0;">
-        <h3 style="font-weight: 700; color: #212121; margin-bottom: 5px;">Verify & Complete</h3>
-        <p style="color: #666; font-size: 13px; margin-bottom: 25px;">Code sent safely to <strong>{{ email }}</strong></p>
-        
-        {% if messages %}
-            {% for message in messages %}
-                <div class="alert alert-danger" style="font-size: 13px; padding: 8px 12px; margin-bottom: 15px;">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        {% endif %}
+<div class="fk-auth-wrap">
+    <div class="fk-auth-split">
+        <div class="fk-auth-blue">
+            <div>
+                <img src="{% static 'store/img/desikart-logo-dark.svg' %}" alt="DesiKart" style="height: 32px; width: auto; margin-bottom: 24px;">
+                <h1>Verify Email</h1>
+                <p>Enter the 6-digit verification code sent to <strong>{{ email }}</strong> and set your password.</p>
+            </div>
+            <div style="font-size: 13px; color: rgba(255,255,255,0.85);">
+                Codes remain valid for 10 minutes for your security.
+            </div>
+        </div>
 
-        <form method="POST" action="{% url 'verify_and_register' %}">
-            {% csrf_token %}
-            <div class="form-group" style="margin-bottom: 15px;">
-                <label style="font-weight: 600; color: #555; display: block; margin-bottom: 6px;">6-Digit OTP</label>
-                <input type="text" name="otp" class="form-control" placeholder="Enter 6-digit code" required style="height: 40px; font-weight: 700; text-align: center; letter-spacing: 2px;">
+        <div class="fk-auth-form-pane">
+            {% if form.errors %}
+                <div class="dk-alert dk-alert-danger" style="margin-bottom: 16px; display: block;">
+                    <ul style="margin: 0; padding-left: 18px;">
+                        {% for field in form %}
+                            {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+                        {% endfor %}
+                        {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            <form method="POST" action="{% url 'verify_and_register' %}">
+                {% csrf_token %}
+                <div class="dk-field">
+                    <label for="{{ form.otp.id_for_label }}" class="dk-label">6-Digit OTP</label>
+                    {{ form.otp }}
+                </div>
+
+                <div class="dk-field">
+                    <label for="{{ form.name.id_for_label }}" class="dk-label">Full Name</label>
+                    {{ form.name }}
+                </div>
+
+                <div class="dk-field">
+                    <label for="{{ form.username.id_for_label }}" class="dk-label">Choose Username (optional)</label>
+                    {{ form.username }}
+                    <span class="dk-field-hint">3&ndash;30 letters, numbers, or underscores. Leave blank to auto-generate.</span>
+                </div>
+
+                <div class="dk-field">
+                    <label for="{{ form.password.id_for_label }}" class="dk-label">Password</label>
+                    {{ form.password }}
+                    <span class="dk-field-hint">At least 8 characters with letters and numbers.</span>
+                </div>
+
+                <button type="submit" class="dk-btn dk-btn-primary dk-btn-lg dk-btn-block">
+                    Verify &amp; Create Account
+                </button>
+            </form>
+
+            <div style="margin-top: 18px; display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
+                <a href="{% url 'send_signup_otp' %}" style="color: var(--ink-secondary);">Change email</a>
+                <form method="POST" action="{% url 'resend_signup_otp' %}" style="margin: 0;">
+                    {% csrf_token %}
+                    <button type="submit" style="background: none; border: none; padding: 0; color: var(--fk-blue); font-weight: 600; cursor: pointer;">
+                        Resend OTP
+                    </button>
+                </form>
             </div>
-            
-            <div class="form-group" style="margin-bottom: 15px;">
-                <label style="font-weight: 600; color: #555; display: block; margin-bottom: 6px;">Full Name</label>
-                <input type="text" name="name" class="form-control" placeholder="Your name" required style="height: 40px; border-radius: 2px;">
-            </div>
-            
-            <div class="form-group" style="margin-bottom: 20px;">
-                <label style="font-weight: 600; color: #555; display: block; margin-bottom: 6px;">Choose Password</label>
-                <input type="password" name="password" class="form-control" placeholder="Choose a password" required style="height: 40px; border-radius: 2px;">
-            </div>
-            
-            <button type="submit" class="btn btn-block" style="background: #2874f0; color: white; font-weight: 700; height: 42px; text-transform: uppercase; border: none; border-radius: 2px;">
-                Verify and Create Account
-            </button>
-        </form>
+        </div>
     </div>
 </div>
 {% endblock %}

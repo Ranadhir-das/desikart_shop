@@ -1,0 +1,97 @@
+<div class="dk-card-perspective">
+    <article class="ud-card" data-tilt-3d data-tilt-max="4">
+        <a href="{% url 'product_detail' item.id %}" class="ud-card-frame">
+            {% if not item.is_in_stock %}
+                <span class="ud-card-corner-badge is-oos">Sold Out</span>
+            {% elif item.discount_percentage > 0 %}
+                <span class="ud-card-corner-badge">{{ item.discount_percentage }}% OFF</span>
+            {% else %}
+                <span class="ud-card-corner-badge is-new">New</span>
+            {% endif %}
+
+            <div class="ud-card-top-meta">
+                {% if item.total_reviews > 0 %}
+                    <span class="ud-rating-chip">
+                        <span class="star">&#9733;</span>
+                        <span>{{ item.average_rating }}</span>
+                    </span>
+                {% endif %}
+                {% if item.gallery_images.all|length > 0 %}
+                    <span class="fk-card-photo-pill" title="{{ item.gallery_images.all|length|add:1 }} product angles">
+                        +{{ item.gallery_images.all|length|add:1 }}
+                    </span>
+                {% endif %}
+            </div>
+
+            {% if item.image %}
+                <img
+                    src="{{ item.image.url }}"
+                    alt="{{ item.name }}"
+                    loading="lazy"
+                    class="dk-card-img-primary {% if item.secondary_image_url %}has-secondary{% endif %}"
+                    style="view-transition-name: product-img-{{ item.id }};"
+                >
+                {% if item.secondary_image_url %}
+                    <img
+                        src="{{ item.secondary_image_url }}"
+                        alt="{{ item.name }} alternate view"
+                        loading="lazy"
+                        class="dk-card-img-secondary"
+                    >
+                {% endif %}
+            {% else %}
+                <span style="font-size: 13px; color: var(--ink-muted);">No image</span>
+            {% endif %}
+        </a>
+
+        <div class="ud-deal-status">
+            {% if not item.is_in_stock %}
+                <span class="is-urgent">Currently Out of Stock</span>
+            {% elif item.stock <= 5 %}
+                <span class="is-urgent">Selling fast &middot; Only {{ item.stock }} left!</span>
+            {% else %}
+                <span>{{ item.category.name }} &middot; Free Delivery</span>
+            {% endif %}
+            {% if item.total_reviews > 0 %}
+                <span>({{ item.total_reviews }})</span>
+            {% endif %}
+        </div>
+
+        <div class="ud-deal-bar" aria-hidden="true">
+            <div
+                class="ud-deal-bar-fill {% if not item.is_in_stock or item.stock <= 5 %}is-urgent{% endif %}"
+                style="width: {% if not item.is_in_stock %}100%{% elif item.stock <= 3 %}86%{% elif item.stock <= 6 %}68%{% else %}42%{% endif %};"
+            ></div>
+        </div>
+
+        <a href="{% url 'product_detail' item.id %}">
+            <h3 class="ud-card-title" title="{{ item.name }}">{{ item.name }}</h3>
+        </a>
+
+        <div class="ud-card-subprice">
+            {% if item.discount_price %}
+                <span>MRP <span class="fk-price-mrp">₹{{ item.price }}</span></span>
+                <span class="fk-price-off">Save {{ item.discount_percentage }}%</span>
+            {% else %}
+                <span>Best Everyday Price</span>
+                <span style="color: var(--dk-emerald); font-weight: 600;">In Stock</span>
+            {% endif %}
+        </div>
+
+        <div class="ud-card-foot">
+            <form method="POST" action="{% url 'add_to_cart' item.id %}" data-ajax-cart style="margin: 0;">
+                {% csrf_token %}
+                {% if item.is_in_stock %}
+                    <button type="submit" class="ud-card-cta">
+                        <span>Add to Cart &mdash;</span>
+                        <span class="ud-cta-price">₹{{ item.effective_price }}</span>
+                    </button>
+                {% else %}
+                    <button type="button" class="ud-card-cta" disabled>
+                        Out of Stock
+                    </button>
+                {% endif %}
+            </form>
+        </div>
+    </article>
+</div>

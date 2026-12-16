@@ -1,44 +1,55 @@
 {% extends 'store/base.html' %}
-{% block title %}Desi Kart | Sign In{% endblock %}
+{% load static %}
+
+{% block title %}Login — DesiKart{% endblock %}
 
 {% block content %}
-<div class="container" style="margin-top: 60px;">
-    <div class="row">
-        <div class="col-md-4 col-md-offset-4" style="border: 1px solid #e0e0e0; border-radius: 8px; padding: 30px; background: #ffffff;">
-            <h3 style="font-weight: 700; margin-bottom: 20px; color: #212121; text-align: center;">Login to Desi Kart</h3>
-            
+<div class="fk-auth-wrap">
+    <div class="fk-auth-split">
+        <div class="fk-auth-blue">
+            <div>
+                <img src="{% static 'store/img/desikart-logo-dark.svg' %}" alt="DesiKart" style="height: 32px; width: auto; margin-bottom: 24px;">
+                <h1>Login</h1>
+                <p>Get access to your Orders, Cart, and Personalized Recommendations on DesiKart.</p>
+            </div>
+            <div style="font-size: 13px; color: rgba(255,255,255,0.88);">
+                <div style="font-family: var(--font-display); font-weight: 800; color: var(--dk-gold); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em;">DesiKart Member Perks</div>
+                Free delivery &middot; Smart recommendations &middot; Price-drop alerts
+            </div>
+        </div>
+
+        <div class="fk-auth-form-pane">
             <form method="POST">
                 {% csrf_token %}
+                {% if next %}
+                    <input type="hidden" name="next" value="{{ next }}">
+                {% endif %}
+
                 {% if form.errors %}
-                    <div class="alert alert-danger" style="padding: 10px; font-size: 13px;">
-                        Please check your username and password.
+                    <div class="dk-alert dk-alert-danger" style="margin-bottom: 16px;">
+                        <span>Invalid email/username or password.</span>
                     </div>
                 {% endif %}
-                
-                {% for field in form %}
-                    <div class="form-group">
-                        <label style="font-size: 13px; color: #666; font-weight: 500;">{{ field.label }}</label>
-                        <input type="{{ field.field.widget.input_type }}" name="{{ field.html_name }}" class="form-control" style="border-radius: 2px; height: 40px;">
-                    </div>
-                {% endfor %}
-                
-                <button type="submit" class="btn btn-primary btn-block" style="background-color: #2874f0; border: none; font-weight: 600; height: 40px;">
-                    Continue
+
+                <div class="dk-field">
+                    <label for="{{ form.username.id_for_label }}" class="dk-label">Email or Username</label>
+                    {{ form.username }}
+                </div>
+
+                <div class="dk-field">
+                    <label for="{{ form.password.id_for_label }}" class="dk-label">Password</label>
+                    {{ form.password }}
+                </div>
+
+                <button type="submit" class="dk-btn dk-btn-primary dk-btn-lg dk-btn-block" style="margin-top: 8px;">
+                    Sign In
                 </button>
             </form>
-            
-            <!-- Link Adjustments Section -->
-            <div style="margin-top: 20px; text-align: center; font-size: 13px;">
-                <!-- Updated Signup Route target -->
-                <span style="color: #666;">New to Desi Kart?</span>
-                <a href="{% url 'send_signup_otp' %}" style="color: #2874f0; font-weight: 600; text-decoration: none; margin-left: 4px;">Create an account</a>
-                
-                <hr style="margin: 15px 0; border-top: 1px solid #eeeeee;">
-                
-                <!-- Added Forgot Password Route target -->
-                <a href="{% url 'password_reset' %}" style="color: #fb641b; font-weight: 600; text-decoration: none;">Forgot Password?</a>
+
+            <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--hairline); display: flex; justify-content: space-between; font-size: 13px;">
+                <a href="{% url 'send_signup_otp' %}" style="color: var(--fk-blue); font-weight: 600;">New to DesiKart? Create an account</a>
+                <a href="{% url 'password_reset' %}" style="color: var(--ink-secondary); font-weight: 500;">Forgot Password?</a>
             </div>
-            
         </div>
     </div>
 </div>

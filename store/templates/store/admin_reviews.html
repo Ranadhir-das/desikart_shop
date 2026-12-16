@@ -1,0 +1,152 @@
+{% extends 'store/admin_base.html' %}
+
+{% block title %}Reviews Moderation — DesiKart Studio{% endblock %}
+{% block page_heading %}Reviews &amp; Ratings Moderation{% endblock %}
+
+{% block admin_content %}
+<section class="dk-kpi-grid" aria-label="Review metrics">
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Total Reviews</span>
+            <span class="dk-kpi-icon is-cobalt" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ total_reviews }}</span>
+        <span class="dk-kpi-meta">Verified buyer feedback</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Avg Store Rating</span>
+            <span class="dk-kpi-icon is-gold" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ avg_store_rating }} &#9733;</span>
+        <span class="dk-kpi-meta">Across all rated items</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">5-Star Share</span>
+            <span class="dk-kpi-icon is-green" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ five_star_pct }}%</span>
+        <span class="dk-kpi-meta">Top-tier satisfaction</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Photo Reviews</span>
+            <span class="dk-kpi-icon" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="m21 15-5-5L5 19"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ with_photos_count }}</span>
+        <span class="dk-kpi-meta">With customer uploads</span>
+    </div>
+</section>
+
+<section class="dk-admin-card">
+    <div class="dk-admin-card-head">
+        <div>
+            <h2 class="dk-admin-card-title">Customer Reviews</h2>
+            <span style="font-size: 12px; color: var(--ink-muted);">Filter by star rating or moderate inappropriate entries</span>
+        </div>
+
+        <form method="GET" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0;">
+            {% if star_filter %}<input type="hidden" name="stars" value="{{ star_filter }}">{% endif %}
+            <input
+                type="search"
+                name="q"
+                value="{{ search_query }}"
+                class="dk-input"
+                style="width: 240px; min-height: 36px;"
+                placeholder="Search product, user, text..."
+                aria-label="Search reviews"
+            >
+            <button type="submit" class="dk-btn dk-btn-secondary dk-btn-sm">Search</button>
+            {% if search_query or star_filter %}
+                <a href="{% url 'admin_reviews_list' %}" class="dk-btn dk-btn-ghost dk-btn-sm">Reset</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="dk-tab-row" style="margin-bottom: var(--sp-4);">
+        <a href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}" class="dk-tab-pill {% if not star_filter %}is-active{% endif %}">All Ratings</a>
+        {% for s in star_choices %}
+            <a href="?stars={{ s }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="dk-tab-pill {% if star_filter == s %}is-active{% endif %}">
+                {{ s }} &#9733;
+            </a>
+        {% endfor %}
+    </div>
+
+    {% if reviews %}
+    <div class="dk-table-wrap" tabindex="0" role="region" aria-label="Reviews table">
+        <table class="dk-table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Reviewer</th>
+                    <th>Rating</th>
+                    <th>Comment</th>
+                    <th>Date</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rev in reviews %}
+                <tr>
+                    <td data-label="Product">
+                        <a href="{% url 'product_detail' rev.product.id %}" target="_blank" style="font-weight: 600; color: var(--ink-primary);">
+                            {{ rev.product.name }}
+                        </a>
+                    </td>
+                    <td data-label="Reviewer">
+                        <div style="font-weight: 500;">{{ rev.user.first_name|default:rev.user.username }}</div>
+                        <div class="mono" style="font-size: 11.5px; color: var(--ink-muted);">@{{ rev.user.username }}</div>
+                    </td>
+                    <td data-label="Rating">
+                        <span class="dk-badge {% if rev.stars >= 4 %}dk-badge-success{% elif rev.stars == 3 %}dk-badge-warning{% else %}dk-badge-danger{% endif %} mono">
+                            {{ rev.stars }} &#9733;
+                        </span>
+                    </td>
+                    <td data-label="Comment" style="max-width: 360px;">
+                        <p style="margin: 0; font-size: 13px; color: var(--ink-secondary);">{{ rev.review_text|default:"No text provided." }}</p>
+                        {% if rev.review_image %}
+                            <a href="{{ rev.review_image.url }}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin-top: 6px;">
+                                <img src="{{ rev.review_image.url }}" alt="Review attachment" style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid var(--hairline);">
+                            </a>
+                        {% endif %}
+                    </td>
+                    <td data-label="Date" style="font-size: 12.5px; color: var(--ink-muted); white-space: nowrap;">
+                        {{ rev.created_at|date:"d M Y" }}
+                    </td>
+                    <td data-label="Action">
+                        <form
+                            method="POST"
+                            action="{% url 'admin_review_delete' rev.id %}"
+                            style="margin: 0;"
+                            data-confirm-title="Remove review"
+                            data-confirm-message="Permanently delete this {{ rev.stars }}-star review by {{ rev.user.username }} on {{ rev.product.name }}?"
+                            data-confirm-label="Delete review"
+                        >
+                            {% csrf_token %}
+                            <button type="submit" class="dk-btn dk-btn-danger dk-btn-sm">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <div style="text-align: center; padding: 48px 16px; color: var(--ink-muted);">
+            No reviews match the current filter.
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

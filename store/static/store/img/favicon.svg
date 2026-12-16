@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="DesiKart">
+  <defs>
+    <linearGradient id="dkBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c1e24"/>
+      <stop offset="100%" stop-color="#0f1014"/>
+    </linearGradient>
+    <linearGradient id="dkGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffd038"/>
+      <stop offset="100%" stop-color="#f5a800"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#dkBg)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" fill="none" stroke="#f5b700" stroke-opacity="0.32" stroke-width="1.5"/>
+  <!-- Handle arc -->
+  <path d="M23 24v-3.5a9 9 0 0 1 18 0V24" fill="none" stroke="url(#dkGold)" stroke-width="3.6" stroke-linecap="round"/>
+  <!-- Shopping bag body -->
+  <path d="M16.5 24h31l-2.6 23.5a4.5 4.5 0 0 1-4.47 4H23.57a4.5 4.5 0 0 1-4.47-4L16.5 24Z" fill="#ffffff"/>
+  <!-- Stylized cobalt-to-gold speed spark inside bag -->
+  <path d="M33.8 29.2 25.5 39.2h5.8l-1.4 7.6 8.6-10.3h-5.9l1.2-7.3Z" fill="url(#dkGold)"/>
+  <!-- Cobalt smile accent under handle -->
+  <circle cx="24" cy="28" r="1.7" fill="#135bc6"/>
+  <circle cx="40" cy="28" r="1.7" fill="#135bc6"/>
+</svg>

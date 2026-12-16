@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ subject }} - DesiKart</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f1f2f4; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color:#212121;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f1f2f4; padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="max-width:600px; width:100%; background:#ffffff; border-radius:8px; overflow:hidden; box-shadow:0 4px 16px rgba(15,23,42,0.08);">
+          <tr>
+            <td style="background:{{ header_bg }}; padding:24px 28px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td>
+                    <span style="color:#ffffff; font-size:22px; font-weight:800;">DesiKart</span>
+                    <span style="display:block; color:rgba(255,255,255,0.88); font-size:12px; margin-top:3px;">Order #{{ order.id }}</span>
+                  </td>
+                  <td align="right">
+                    <span style="display:inline-block; background:rgba(255,255,255,0.18); color:#ffffff; border:1px solid rgba(255,255,255,0.35); font-size:12px; font-weight:700; padding:6px 12px; border-radius:999px;">
+                      {{ status_badge }}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:28px;">
+              <h1 style="margin:0 0 10px 0; font-size:21px; color:#172337;">{{ headline }}</h1>
+              <p style="margin:0 0 20px 0; font-size:14px; line-height:1.65; color:#525866;">
+                Hi <strong>{{ order.full_name }}</strong>, {{ intro_message }}
+              </p>
+
+              {% if show_timeline %}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:22px; background:#f8fafc; border:1px solid #e4e7ec; border-radius:6px; padding:12px;">
+                <tr>
+                  {% for step in timeline_steps %}
+                  <td align="center" width="25%" style="padding:6px 4px; font-size:11px; font-weight:700; color:{% if step.done %}#2874f0{% else %}#94a3b8{% endif %};">
+                    <div style="width:18px; height:18px; line-height:18px; border-radius:50%; margin:0 auto 5px auto; font-size:11px; background:{% if step.done %}#2874f0{% else %}#e2e8f0{% endif %}; color:{% if step.done %}#ffffff{% else %}#64748b{% endif %};">
+                      {% if step.done %}&#10003;{% else %}{{ forloop.counter }}{% endif %}
+                    </div>
+                    {{ step.label }}
+                  </td>
+                  {% endfor %}
+                </tr>
+              </table>
+              {% endif %}
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #e4e7ec; border-radius:6px; border-collapse:separate; overflow:hidden; margin-bottom:20px;">
+                <thead>
+                  <tr style="background:#f8fafc;">
+                    <th align="left" style="padding:10px 14px; font-size:12px; color:#525866; text-transform:uppercase; letter-spacing:0.4px; border-bottom:1px solid #e4e7ec;">Item</th>
+                    <th align="center" style="padding:10px 10px; font-size:12px; color:#525866; text-transform:uppercase; letter-spacing:0.4px; border-bottom:1px solid #e4e7ec;">Qty</th>
+                    <th align="right" style="padding:10px 14px; font-size:12px; color:#525866; text-transform:uppercase; letter-spacing:0.4px; border-bottom:1px solid #e4e7ec;">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in items %}
+                  <tr>
+                    <td style="padding:11px 14px; font-size:14px; color:#172337; border-bottom:1px solid #f0f2f5;">
+                      {{ item.display_name }}
+                      <div style="font-size:12px; color:#878787;">&#8377;{{ item.price|floatformat:2 }} each</div>
+                    </td>
+                    <td align="center" style="padding:11px 10px; font-size:14px; color:#525866; border-bottom:1px solid #f0f2f5;">&times;{{ item.quantity }}</td>
+                    <td align="right" style="padding:11px 14px; font-size:14px; font-weight:700; color:#172337; border-bottom:1px solid #f0f2f5;">&#8377;{{ item.subtotal|floatformat:2 }}</td>
+                  </tr>
+                  {% endfor %}
+                  <tr style="background:#f8fafc;">
+                    <td colspan="2" style="padding:13px 14px; font-size:15px; font-weight:700; color:#172337;">Total Amount (Cash on Delivery)</td>
+                    <td align="right" style="padding:13px 14px; font-size:17px; font-weight:800; color:#2874f0;">&#8377;{{ order.total_amount|floatformat:2 }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#fafbfc; border:1px solid #e4e7ec; border-radius:6px; margin-bottom:22px;">
+                <tr>
+                  <td style="padding:14px 16px; font-size:13px; line-height:1.6; color:#525866;">
+                    <div style="font-size:12px; font-weight:700; color:#172337; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:4px;">Delivery Details</div>
+                    <strong>{{ order.full_name }}</strong> &bull; {{ order.phone_number }}<br>
+                    {{ order.shipping_address }}<br>
+                    {{ order.city }} - {{ order.pincode }}
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td align="center">
+                    <a href="{{ orders_url }}" style="display:inline-block; background:#2874f0; color:#ffffff; text-decoration:none; font-size:14px; font-weight:700; padding:12px 26px; border-radius:4px;">Track Order in My Account</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="background:#172337; padding:18px 28px; text-align:center; color:#b8c2cc; font-size:12px; line-height:1.6;">
+              Thank you for shopping with DesiKart.<br>
+              Support: <a href="mailto:{{ support_email }}" style="color:#ffe500; text-decoration:none;">{{ support_email }}</a> &bull; {{ support_phone }}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

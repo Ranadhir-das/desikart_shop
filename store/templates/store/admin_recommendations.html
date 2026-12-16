@@ -1,0 +1,82 @@
+{% extends 'store/admin_base.html' %}
+
+{% block title %}Recommender AI Health — Desi Kart Studio{% endblock %}
+{% block page_heading %}Recommendation Engine Benchmark{% endblock %}
+
+{% block topbar_actions %}
+<form method="POST" style="margin: 0;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="refresh_cache">
+    <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm">Clear Cache &amp; Re-Benchmark</button>
+</form>
+{% endblock %}
+
+{% block admin_content %}
+<section class="dk-kpi-grid" aria-label="Recommendation corpus metrics">
+    <div class="dk-kpi-card">
+        <span class="dk-kpi-label">Active catalog</span>
+        <span class="dk-kpi-value">{{ report.total_products }}</span>
+        <span class="dk-kpi-meta">Eligible available products</span>
+    </div>
+    <div class="dk-kpi-card">
+        <span class="dk-kpi-label">Active shoppers</span>
+        <span class="dk-kpi-value">{{ report.total_users }}</span>
+        <span class="dk-kpi-meta">Evaluated user profiles</span>
+    </div>
+    <div class="dk-kpi-card">
+        <span class="dk-kpi-label">Total interactions</span>
+        <span class="dk-kpi-value">{{ report.total_interactions }}</span>
+        <span class="dk-kpi-meta">Non-cancelled orders &amp; reviews</span>
+    </div>
+    <div class="dk-kpi-card">
+        <span class="dk-kpi-label">Active models</span>
+        <span class="dk-kpi-value">{{ report.algorithms|length }}</span>
+        <span class="dk-kpi-meta">Top-{{ report.num_recommendations }} shelf benchmark</span>
+    </div>
+</section>
+
+<section class="dk-admin-card">
+    <div class="dk-admin-card-head">
+        <div>
+            <h2 class="dk-admin-card-title">Live Pure-Python Recommender Metrics</h2>
+            <span style="font-size: 12px; color: var(--ink-muted);">
+                Measures catalog coverage, category diversity, inverse-popularity novelty, and per-request latency.
+            </span>
+        </div>
+        <span class="dk-badge dk-badge-success">Zero Pandas / Sklearn Overhead</span>
+    </div>
+
+    <div class="dk-table-wrap" tabindex="0" role="region" aria-label="Recommendation benchmark table">
+        <table class="dk-table">
+            <thead>
+                <tr>
+                    <th>Algorithm</th>
+                    <th style="text-align: right;">Samples</th>
+                    <th style="text-align: right;">Catalog Coverage</th>
+                    <th style="text-align: right;">Category Diversity</th>
+                    <th style="text-align: right;">Novelty Score</th>
+                    <th style="text-align: right;">Avg Items</th>
+                    <th style="text-align: right;">Avg Latency</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in report.algorithms %}
+                <tr>
+                    <td data-label="Algorithm" style="font-weight: 600;">{{ row.name }}</td>
+                    <td data-label="Samples" class="mono" style="text-align: right;">{{ row.samples }}</td>
+                    <td data-label="Coverage" class="mono" style="text-align: right;">
+                        <span class="dk-badge {% if row.coverage >= 50 %}dk-badge-success{% else %}dk-badge-info{% endif %}">
+                            {{ row.coverage }}%
+                        </span>
+                    </td>
+                    <td data-label="Diversity" class="mono" style="text-align: right;">{{ row.diversity }}</td>
+                    <td data-label="Novelty" class="mono" style="text-align: right;">{{ row.novelty }}</td>
+                    <td data-label="Avg Items" class="mono" style="text-align: right;">{{ row.avg_count }}</td>
+                    <td data-label="Latency" class="mono" style="text-align: right; font-weight: 600;">{{ row.avg_time_ms }} ms</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -1,330 +1,330 @@
 {% extends 'store/base.html' %}
-{% block title %}Desi Kart | {{ product.name }}{% endblock %}
+
+{% block title %}{{ product.name }} — DesiKart{% endblock %}
 
 {% block content %}
-<style>
-    /* Flipkart-Inspired Detail Matrix Layout Engine */
-    .dk-detail-container {
-        max-width: 1240px;
-        margin: 30px auto;
-        background: #ffffff;
-        padding: 20px;
-        display: flex;
-        gap: 30px;
-    }
-    
-    /* Left Column: Fixed Media Actions Core Box */
-    .dk-media-column {
-        width: 40%;
-        position: sticky;
-        top: 80px;
-        height: max-content;
-    }
-    .dk-main-img-holder {
-        border: 1px solid #f0f0f0;
-        border-radius: 4px;
-        padding: 20px;
-        height: 400px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: #ffffff;
-    }
-    .dk-main-img-holder img {
-        max-height: 100%;
-        max-width: 100%;
-        object-fit: contain;
-    }
-    .dk-action-buttons-row {
-        display: flex;
-        gap: 12px;
-        margin-top: 15px;
-    }
-    .dk-btn-action {
-        flex: 1;
-        height: 50px;
-        border-radius: 2px;
-        border: none;
-        font-size: 15px;
-        font-weight: 700;
-        text-transform: uppercase;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        color: #ffffff !important;
-        text-decoration: none !important;
-        cursor: pointer;
-    }
-    .dk-btn-cart { background: #ff9f00; }
-    .dk-btn-cart:hover { background: #f39700; }
-    .dk-btn-buy { background: #fb641b; }
-    .dk-btn-buy:hover { background: #e5530b; }
-
-    /* Right Column: Fluid Scrolling Text Specs */
-    .dk-info-column {
-        width: 60%;
-        font-family: inherit;
-    }
-    .dk-breadcrumb {
-        font-size: 12px;
-        color: #878787;
-        margin-bottom: 10px;
-        text-transform: uppercase;
-        font-weight: 600;
-    }
-    .dk-product-title {
-        font-size: 20px;
-        font-weight: 500;
-        color: #212121;
-        margin: 0 0 12px 0;
-        line-height: 1.4;
-    }
-    .dk-price-strip {
-        display: flex;
-        align-items: baseline;
-        gap: 12px;
-        margin-bottom: 20px;
-    }
-    .dk-det-price { font-size: 28px; font-weight: 700; color: #212121; }
-    .dk-det-old { font-size: 16px; color: #878787; text-decoration: line-through; }
-    
-    .dk-section-header {
-        font-size: 16px;
-        font-weight: 600;
-        color: #212121;
-        margin: 25px 0 10px 0;
-        border-bottom: 1px solid #f0f0f0;
-        padding-bottom: 8px;
-    }
-    .dk-description-text {
-        font-size: 14px;
-        color: #333333;
-        line-height: 1.6;
-    }
-
-    /* System Badges Highlights */
-    .dk-stock-badge {
-        display: inline-block;
-        padding: 4px 8px;
-        font-size: 12px;
-        font-weight: 700;
-        border-radius: 3px;
-        text-transform: uppercase;
-        margin-bottom: 15px;
-    }
-
-    /* =========================================================================
-       RESPONSIVE MATRIX ADJUSTMENTS (MOBILE & TABLET VIEWS)
-       ========================================================================= */
-    @media (max-width: 768px) {
-        .dk-detail-container {
-            flex-direction: column;
-            padding: 10px;
-            margin: 10px auto;
-        }
-        .dk-media-column, .dk-info-column {
-            width: 100%;
-            position: static;
-        }
-        .dk-main-img-holder {
-            height: 280px;
-        }
-        .dk-product-title {
-            font-size: 16px;
-            margin-top: 15px;
-        }
-        .dk-det-price { font-size: 22px; }
-        .dk-btn-action { font-size: 13px; height: 45px; }
-    }
-</style>
-
-<div class="container-fluid" style="background: #f1f3f6; min-height: 80vh; padding: 1px 0;">
-    <div class="dk-detail-container">
-        
-        <!-- LEFT PORTAL DISPLAY CARD COLUMN -->
-        <div class="dk-media-column">
-            <div class="dk-main-img-holder">
-                {% if product.image %}
-                    <img src="{{ product.image.url }}" alt="{{ product.name }}">
-                {% else %}
-                    <i class="fa fa-picture-o" style="font-size: 64px; color: #ccc;"></i>
+<div class="fk-container">
+    <div class="fk-pdp-card">
+        <!-- Left Sticky Media & Flipkart Conversion Buttons -->
+        <div class="fk-pdp-media-col">
+            <div class="fk-gallery-layout {% if gallery_images|length <= 1 %}is-single{% endif %}">
+                {% if gallery_images|length > 1 %}
+                <div class="dk-gallery-thumbs" role="list" aria-label="Product angles">
+                    {% for img in gallery_images %}
+                        <button
+                            type="button"
+                            class="dk-thumb-btn {% if forloop.first %}is-active{% endif %}"
+                            data-gallery-thumb="{{ forloop.counter0 }}"
+                            aria-label="View image {{ forloop.counter }} of {{ gallery_images|length }}"
+                            aria-current="{% if forloop.first %}true{% else %}false{% endif %}"
+                        >
+                            <img src="{{ img.url }}" alt="{{ img.alt }}">
+                        </button>
+                    {% endfor %}
+                </div>
                 {% endif %}
+
+                <div class="dk-gallery-stage-wrap">
+                    <div class="dk-gallery-stage" data-tilt-3d data-tilt-max="4.5">
+                        {% if gallery_images %}
+                            <img
+                                id="dkGalleryMainImg"
+                                src="{{ gallery_images.0.url }}"
+                                alt="{{ gallery_images.0.alt }}"
+                                class="dk-gallery-main-img"
+                                style="view-transition-name: product-img-{{ product.id }};"
+                            >
+                        {% else %}
+                            <span style="color: var(--ink-muted);">No image available</span>
+                        {% endif %}
+
+                        {% if gallery_images|length > 1 %}
+                            <button type="button" id="dkGalleryPrev" class="dk-gallery-nav-btn dk-gallery-prev" aria-label="Previous image">
+                                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                            </button>
+                            <button type="button" id="dkGalleryNext" class="dk-gallery-nav-btn dk-gallery-next" aria-label="Next image">
+                                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                            </button>
+                            <span id="dkGalleryCounter" class="dk-gallery-counter">1 / {{ gallery_images|length }}</span>
+                        {% endif %}
+
+                        {% if gallery_images %}
+                            <button type="button" id="dkGalleryZoom" class="dk-gallery-zoom-btn" aria-label="Expand fullscreen">
+                                <svg class="dk-icon" style="width: 14px; height: 14px;" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+                                </svg>
+                                Zoom
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
             </div>
-            
-            <div class="dk-action-buttons-row">
-                <!-- Standard Cart Push Button -->
-                <a href="{% url 'add_to_cart' product.id %}" class="dk-btn-action dk-btn-cart">
-                    <i class="fa fa-shopping-cart" style="font-size: 16px;"></i> Add to Cart
-                </a>
-                
-                <!-- Instant Buy Now Action -->
-                <a href="{% url 'buy_now' product.id %}" class="dk-btn-action dk-btn-buy">
-                    <i class="fa fa-bolt" style="font-size: 16px;"></i> Buy Now
-                </a>
+
+            {% if product.is_in_stock %}
+            <div class="fk-pdp-cta-row">
+                <div class="dk-qty-stepper" data-qty-stepper data-max-stock="{{ product.stock }}">
+                    <button type="button" data-qty-dec aria-label="Decrease quantity">&minus;</button>
+                    <input type="text" value="1" inputmode="numeric" aria-label="Quantity">
+                    <button type="button" data-qty-inc aria-label="Increase quantity">+</button>
+                </div>
+
+                <div class="fk-pdp-cta-actions">
+                    <form method="POST" action="{% url 'add_to_cart' product.id %}" data-ajax-cart style="margin: 0;">
+                        {% csrf_token %}
+                        <input type="hidden" id="dkPdpCartQty" name="quantity" value="1">
+                        <button type="submit" class="dk-btn dk-btn-cart">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="9" cy="20" r="1.5"/>
+                                <circle cx="18" cy="20" r="1.5"/>
+                                <path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/>
+                            </svg>
+                            Add to Cart
+                        </button>
+                    </form>
+
+                    <a
+                        id="dkPdpBuyNowLink"
+                        href="{% url 'buy_now' product.id %}?qty=1"
+                        data-base-href="{% url 'buy_now' product.id %}"
+                        class="dk-btn dk-btn-buy"
+                    >
+                        <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                        </svg>
+                        Buy Now
+                    </a>
+                </div>
             </div>
+            {% else %}
+            <div class="fk-pdp-cta-row">
+                <button type="button" class="dk-btn dk-btn-secondary dk-btn-block" disabled>
+                    Currently Out of Stock
+                </button>
+            </div>
+            {% endif %}
         </div>
 
-        <!-- RIGHT DATA COMPONENT META DETAILS COLUMN -->
-        <div class="dk-info-column">
-            <div class="dk-breadcrumb">
-                Home &gt; {{ product.category.name }} &gt; {{ product.name|truncatechars:30 }}
-            </div>
-            
-            <h2 class="dk-product-title">{{ product.name }}</h2>
-            
-            <!-- Stock Count Indicators Matrix -->
-            {% if product.stock > 0 %}
-                <span class="dk-stock-badge" style="background: #e8f5e9; color: #2e7d32;">In Stock ({{ product.stock }} items left)</span>
-            {% else %}
-                <span class="dk-stock-badge" style="background: #ffebee; color: #c62828;">Out of Stock</span>
-            {% endif %}
+        <!-- Right Product Information & Flipkart Rating Breakdown -->
+        <div>
+            <nav class="dk-breadcrumb" aria-label="Breadcrumb">
+                <a href="{% url 'home' %}">Home</a>
+                <span>&rsaquo;</span>
+                <a href="{% url 'home' %}?category={{ product.category.slug }}">{{ product.category.name }}</a>
+                <span>&rsaquo;</span>
+                <span>{{ product.name|truncatechars:42 }}</span>
+            </nav>
 
-            <div class="dk-price-strip">
-                {% if product.discount_price %}
-                    <span class="dk-det-price">₹{{ product.discount_price }}</span>
-                    <span class="dk-det-old">₹{{ product.price }}</span>
-                    <span style="color: #388e3c; font-weight: 600; font-size: 14px;">
-                        Save Extra!
+            <h1 class="fk-pdp-title">{{ product.name }}</h1>
+
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                {% if product.total_reviews > 0 %}
+                    <span class="fk-rating-pill" style="font-size: 13px; padding: 3px 8px;">{{ product.average_rating }} &#9733;</span>
+                    <span style="font-size: 14px; font-weight: 600; color: var(--ink-muted);">
+                        {{ product.total_reviews }} Rating{{ product.total_reviews|pluralize }} &amp; Review{{ product.total_reviews|pluralize }}
                     </span>
+                {% endif %}
+                <span class="fk-assured" style="margin-left: 0; font-size: 12px; padding: 3px 10px;">DesiKart Verified</span>
+                {% if product.is_in_stock %}
+                    <span class="dk-badge dk-badge-success">In Stock ({{ product.stock }} left)</span>
                 {% else %}
-                    <span class="dk-det-price">₹{{ product.price }}</span>
+                    <span class="dk-badge dk-badge-danger">Out of Stock</span>
                 {% endif %}
             </div>
 
-            <h4 class="dk-section-header">Ratings & Reviews</h4>
-            
-            <!-- Big Summary Scoreboard Badge Row -->
-            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 25px; background: #fafafa; padding: 15px; border-radius: 4px;">
-                <div style="text-align: center; border-right: 1px solid #e0e0e0; padding-right: 25px;">
-                    <h1 style="margin: 0; font-weight: 700; color: #212121; font-size: 32px;">{{ product.average_rating }} <span style="font-size: 20px; color: #2ecc71;">★</span></h1>
-                    <p style="margin: 4px 0 0 0; color: #878787; font-size: 12px; font-weight: 600;">{{ product.total_reviews }} Ratings</p>
+            {% if product.discount_price %}
+                <div class="fk-special-label">Special price</div>
+            {% endif %}
+
+            <div class="fk-pdp-price-strip">
+                <span class="fk-pdp-price">₹{{ product.effective_price }}</span>
+                {% if product.discount_price %}
+                    <span class="fk-pdp-mrp">₹{{ product.price }}</span>
+                    {% if product.discount_percentage > 0 %}
+                        <span class="fk-pdp-off">{{ product.discount_percentage }}% off</span>
+                    {% endif %}
+                {% endif %}
+            </div>
+
+            <div class="fk-offers-box">
+                <div style="font-size: 14px; font-weight: 700; margin-bottom: 10px;">Available Offers &amp; Services</div>
+                <div class="fk-offer-line">
+                    <svg class="dk-icon dk-icon-sm" style="color: var(--fk-green);" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                    </svg>
+                    <span><strong>Free Delivery:</strong> Complimentary standard shipping across India on every order.</span>
                 </div>
-                <div style="font-size: 13px; color: #333;">
-                    Certified Buyers feedback curated under Desi Kart marketplace guidelines.
+                <div class="fk-offer-line">
+                    <svg class="dk-icon dk-icon-sm" style="color: var(--fk-green);" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="2" y="6" width="20" height="12" rx="2"/>
+                        <circle cx="12" cy="12" r="2"/>
+                    </svg>
+                    <span><strong>Cash on Delivery:</strong> Pay easily at your doorstep when your order arrives.</span>
+                </div>
+                <div class="fk-offer-line">
+                    <svg class="dk-icon dk-icon-sm" style="color: var(--fk-blue);" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    </svg>
+                    <span><strong>Verified Reviews Only:</strong> Ratings come exclusively from delivered DesiKart buyers.</span>
                 </div>
             </div>
 
-            <!-- Available Bank / Logistic Offers block -->
-            <h4 class="dk-section-header" style="margin-top: 10px;">Available Offers</h4>
-            <div style="font-size: 13px; color: #212121; line-height: 2;">
-                <p><i class="fa fa-tag" style="color: #388e3c; margin-right: 8px;"></i> <strong>Bank Offer:</strong> 5% Unlimited Cashback on Desi Kart Axis Bank Credit Card.</p>
-                <p><i class="fa fa-tag" style="color: #388e3c; margin-right: 8px;"></i> <strong>Special Offer:</strong> Get extra 10% off (price inclusive of cash discount).</p>
-                <p><i class="fa fa-truck" style="color: #2874f0; margin-right: 8px;"></i> <strong>Delivery:</strong> Free Standard Shipping across India via Cash on Delivery.</p>
+            <div style="margin-bottom: 24px;">
+                <h2 style="font-size: 16px; font-weight: 700; margin: 0 0 8px;">Product Description</h2>
+                <div style="font-size: 14px; color: var(--ink-secondary); line-height: 1.65;">
+                    {{ product.description|default:"No detailed description provided yet."|linebreaks }}
+                </div>
             </div>
 
-            <!-- Product Long Description Context Block -->
-            <h4 class="dk-section-header">Product Specifications</h4>
-            <div class="dk-description-text">
-                {{ product.description|linebreaks }}
-            </div>
+            <!-- Flipkart Style Ratings & Reviews Section -->
+            <div style="border-top: 1px solid var(--hairline); padding-top: 20px;">
+                <h2 style="font-size: 18px; font-weight: 700; margin: 0 0 14px;">Ratings &amp; Reviews</h2>
 
-            <!-- Dynamic Active Reviews Display Feed Stream -->
-            <div>
-                {% for review in reviews %}
-                    <div style="border-bottom: 1px solid #f0f0f0; padding: 16px 0;">
-                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
-                            <!-- Tiny green star layout element -->
-                            <span style="background: #2ecc71; color:#fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 3px;">
-                                {{ review.stars }} ★
-                            </span>
-                            <strong style="font-size: 13px; color: #212121;">{{ review.user.username }}</strong>
-                            <span style="font-size: 11px; color: #878787;">{{ review.created_at|date:"d M Y" }}</span>
+                <div class="fk-rating-summary">
+                    <div style="text-align: center; border-right: 1px solid var(--hairline); padding-right: 16px;">
+                        <div style="font-size: 32px; font-weight: 800; line-height: 1.1;">
+                            {{ product.average_rating }} <span style="color: var(--dk-gold-ink); font-size: 24px;">&#9733;</span>
                         </div>
-                        
-                        <p style="margin: 0 0 10px 0; font-size: 13px; color: #333; line-height: 1.5;">{{ review.review_text }}</p>
-                        
-                        <!-- Review image thumb handler -->
+                        <div style="font-size: 12px; color: var(--ink-muted); margin-top: 4px;">
+                            {{ product.total_reviews }} Rating{{ product.total_reviews|pluralize }}
+                        </div>
+                    </div>
+
+                    <div>
+                        {% for row in rating_breakdown %}
+                            <div class="fk-hist-row">
+                                <span style="font-weight: 600;">{{ row.star }} &#9733;</span>
+                                <div class="fk-hist-track">
+                                    <div
+                                        class="fk-hist-fill {% if row.star == 2 %}fk-hist-fill-mid{% elif row.star == 1 %}fk-hist-fill-low{% endif %}"
+                                        style="width: {{ row.pct }}%;"
+                                    ></div>
+                                </div>
+                                <span class="mono" style="color: var(--ink-muted); text-align: right;">{{ row.count }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                {% if can_review %}
+                <form
+                    method="POST"
+                    action="{% url 'add_review' product.id %}"
+                    enctype="multipart/form-data"
+                    style="padding: 18px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--dk-gold-soft); margin-bottom: 20px;"
+                >
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'product_detail' product.id %}">
+                    <h3 style="font-family: var(--font-display); font-size: 15px; font-weight: 800; margin: 0 0 12px; color: var(--dk-obsidian);">
+                        {% if user_review %}Update Your Verified Review{% else %}Rate &amp; Review This Product{% endif %}
+                    </h3>
+
+                    <div class="dk-field">
+                        <label for="pdpReviewStars" class="dk-label">Rating</label>
+                        <select id="pdpReviewStars" name="stars" class="dk-input">
+                            <option value="5" {% if user_review and user_review.stars == 5 %}selected{% endif %}>5 &#9733; — Excellent</option>
+                            <option value="4" {% if user_review and user_review.stars == 4 %}selected{% endif %}>4 &#9733; — Very Good</option>
+                            <option value="3" {% if user_review and user_review.stars == 3 %}selected{% endif %}>3 &#9733; — Good</option>
+                            <option value="2" {% if user_review and user_review.stars == 2 %}selected{% endif %}>2 &#9733; — Fair</option>
+                            <option value="1" {% if user_review and user_review.stars == 1 %}selected{% endif %}>1 &#9733; — Poor</option>
+                        </select>
+                    </div>
+
+                    <div class="dk-field">
+                        <label for="pdpReviewText" class="dk-label">Review</label>
+                        <textarea id="pdpReviewText" name="review_text" rows="3" class="dk-input" required placeholder="Share your experience with quality, fit, or delivery">{{ user_review.review_text|default:'' }}</textarea>
+                    </div>
+
+                    <div class="dk-field">
+                        <label for="pdpReviewImage" class="dk-label">Add photo (optional, max 5 MB)</label>
+                        <input id="pdpReviewImage" type="file" name="review_image" accept="image/jpeg,image/png,image/webp">
+                    </div>
+
+                    <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm">
+                        {% if user_review %}Update Review{% else %}Submit Review{% endif %}
+                    </button>
+                </form>
+                {% endif %}
+
+                {% for review in reviews %}
+                    <div style="padding: 14px 0; border-top: 1px solid var(--hairline);">
+                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+                            <span class="fk-rating-pill">{{ review.stars }} &#9733;</span>
+                            <strong style="font-size: 13px;">{{ review.user.first_name|default:review.user.username }}</strong>
+                            <span style="font-size: 12px; color: var(--ink-muted);">Certified Buyer &middot; {{ review.created_at|date:"d M Y" }}</span>
+                        </div>
+                        <p style="font-size: 14px; color: var(--ink-secondary); margin: 0;">{{ review.review_text }}</p>
                         {% if review.review_image %}
-                            <div style="margin-top: 8px;">
-                                <a href="{{ review.review_image.url }}" target="_blank">
-                                    <img src="{{ review.review_image.url }}" alt="Review item attachment" style="width: 65px; height: 65px; object-fit: cover; border: 1px solid #e0e0e0; border-radius: 4px; cursor: pointer; transition: transform 0.2s;">
+                            <div style="margin-top: 10px;">
+                                <a href="{{ review.review_image.url }}" target="_blank" rel="noopener noreferrer">
+                                    <img src="{{ review.review_image.url }}" alt="Review attachment" style="width: 68px; height: 68px; object-fit: cover; border-radius: 4px; border: 1px solid var(--hairline);">
                                 </a>
                             </div>
                         {% endif %}
                     </div>
                 {% empty %}
-                    <p style="font-size: 13px; color: #878787; font-style: italic; margin-top: 10px;">No custom text reviews left for this shirt or personal care item yet. Be the first to share your thoughts!</p>
+                    <p style="font-size: 14px; color: var(--ink-muted); margin: 0;">No reviews for this product yet.</p>
                 {% endfor %}
             </div>
         </div>
-
     </div>
-</div>
-<!-- =========================================================================
-     SMART RECOMMENDATIONS SHELF (ML MACHINE LEARNING PIPELINE ENGINE)
-     ========================================================================= -->
-{% if similar_products %}
-<div class="container" style="margin-top: 40px; border-top: 1px solid #e0e0e0; padding-top: 25px; margin-bottom: 30px;">
-    
-    <h3 style="font-weight: 700; color: #212121; margin-bottom: 15px; font-size: 18px;">
-        Similar Products You Might Like
-    </h3>
-    
-    <div class="desikart-sim-grid" style="display: flex; overflow-x: auto; gap: 15px; padding-bottom: 10px; -webkit-overflow-scrolling: touch;">
-        
-        {% for item in similar_products %}
-            <div class="desikart-sim-card" style="background: #ffffff; border: 1px solid #e0e0e0; border-radius: 4px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.2s, box-shadow 0.2s;">
-                
-                <a href="{% url 'product_detail' item.id %}" style="text-decoration: none; color: inherit;">
-                    <div style="height: 150px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; overflow: hidden;">
-                        {% if item.image %}
-                            <img src="{{ item.image.url }}" alt="" style="max-width: 100%; max-height: 100%; object-fit: contain;">
-                        {% endif %}
-                    </div>
-                    
-                    <h5 style="font-weight: 600; font-size: 14px; margin: 0 0 6px 0; color: #212121; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                        {{ item.name }}
-                    </h5>
-                    
-                    <div style="margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-                        {% if item.total_reviews > 0 %}
-                            <span style="background: #2ecc71; color: #ffffff; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 2px;">
-                                {{ item.average_rating }} ★
-                            </span>
-                        {% endif %}
-                        <span style="color: #878787; font-size: 12px;">{{ item.category.name }}</span>
-                    </div>
 
-                    <div style="margin-bottom: 12px; font-weight: 700; color: #212121; font-size: 15px;">
-                        ₹{{ item.discount_price|default:item.price }}
-                        {% if item.discount_price %}
-                            <span style="text-decoration: line-through; color: #878787; font-size: 12px; font-weight: 400; margin-left: 4px;">₹{{ item.price }}</span>
-                        {% endif %}
-                    </div>
-                </a>
-
-                <a href="{% url 'add_to_cart' item.id %}" class="btn btn-sm text-center" style="background: #ff9f00; color: #ffffff; font-weight: 700; font-size: 12px; width: 100%; border-radius: 3px; text-transform: uppercase; padding: 6px 0; text-decoration: none; display: block;">
-                    Add to Cart
-                </a>
+    {% if frequently_bought_products %}
+    <section class="ud-section" aria-label="Frequently bought together">
+        <div class="ud-section-head">
+            <div>
+                <h2 class="ud-section-title">Frequently Bought <span>Together</span></h2>
+                <p class="ud-section-sub">Shoppers who bought {{ product.name|truncatechars:42 }} also paired these items</p>
             </div>
-        {% endfor %}
-        
-    </div>
+        </div>
+        <div class="ud-product-grid">
+            {% for item in frequently_bought_products %}
+                {% include 'store/partials/_product_card.html' with item=item %}
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if similar_products %}
+    <section class="ud-section">
+        <div class="ud-section-head">
+            <div>
+                <h2 class="ud-section-title">Similar <span>Products</span></h2>
+                <p class="ud-section-sub">Matched from category and product attributes</p>
+            </div>
+            <a href="{% url 'home' %}?category={{ product.category.slug }}#catalog" class="ud-view-all">View All</a>
+        </div>
+        <div class="ud-product-grid">
+            {% for item in similar_products %}
+                {% include 'store/partials/_product_card.html' with item=item %}
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 </div>
 
-<style>
-/* Mobile adjustments */
-@media (max-width: 768px) {
-    .desikart-sim-card {
-        flex: 0 0 160px;
-        width: 160px;
-    }
-}
+<!-- Fullscreen Lightbox Dialog -->
+<dialog id="dkLightbox" class="dk-lightbox" closedby="any" aria-labelledby="dkLightboxTitle">
+    <div class="dk-lightbox-inner">
+        <div class="dk-lightbox-bar">
+            <h2 id="dkLightboxTitle" style="font-size: 15px; font-weight: 700; margin: 0;">{{ product.name }}</h2>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span id="dkLightboxCounter" class="mono" style="font-size: 12px; color: var(--ink-muted);">1 / {{ gallery_images|length }}</span>
+                <button type="button" id="dkLightboxClose" class="dk-btn dk-btn-secondary dk-btn-sm" autofocus>Close</button>
+            </div>
+        </div>
+        <div class="dk-lightbox-stage">
+            <img id="dkLightboxImg" src="" alt="{{ product.name }}">
+            {% if gallery_images|length > 1 %}
+                <button type="button" id="dkLightboxPrev" class="dk-gallery-nav-btn dk-gallery-prev" aria-label="Previous image">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <button type="button" id="dkLightboxNext" class="dk-gallery-nav-btn dk-gallery-next" aria-label="Next image">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+            {% endif %}
+        </div>
+    </div>
+</dialog>
 
-/* Desktop Grid conversion */
-@media (min-width: 769px) {
-    .desikart-sim-grid {
-        display: grid !important;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
-        overflow-x: visible !important;
-        padding-bottom: 0 !important;
-    }
-    .desikart-sim-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-    }
-}
-</style>
-{% endif %}
+{{ gallery_images|json_script:"pdp-gallery-json" }}
 {% endblock %}

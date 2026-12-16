@@ -1,0 +1,29 @@
+<dialog
+    id="dkCartDrawer"
+    class="dk-drawer-dialog"
+    closedby="any"
+    aria-labelledby="dkCartDrawerTitle"
+    data-summary-url="{% url 'cart_summary_json' %}"
+>
+    <div class="dk-drawer-header">
+        <h2 id="dkCartDrawerTitle" class="dk-drawer-title">
+            <svg class="dk-icon" style="color: var(--dk-gold);" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="9" cy="20" r="1.5"/>
+                <circle cx="18" cy="20" r="1.5"/>
+                <path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/>
+            </svg>
+            <span>My Cart</span>
+        </h2>
+        <button type="button" id="dkCartDrawerClose" class="dk-btn dk-btn-sm" style="background: rgba(255,255,255,0.14); color: #ffffff;" aria-label="Close cart drawer" autofocus>
+            Close
+        </button>
+    </div>
+
+    <div id="dkCartDrawerBody" class="dk-drawer-body">
+        <p style="font-size: 14px; color: var(--ink-muted); text-align: center; padding: 36px 0;">
+            Loading cart...
+        </p>
+    </div>
+
+    <div id="dkCartDrawerFooter" class="dk-drawer-footer"></div>
+</dialog>

@@ -1,0 +1,84 @@
+{% extends 'store/base.html' %}
+
+{% block title %}Contact Us &amp; Support — DesiKart{% endblock %}
+
+{% block content %}
+<div class="fk-container">
+    <section class="fk-info-hero" style="padding-bottom: 30px;">
+        <span class="ud-slide-kicker" style="color: var(--dk-gold); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em;">24&times;7 Help Center</span>
+        <h1 class="fk-info-hero-title">We're Here to Help</h1>
+        <p class="fk-info-hero-sub" style="margin-bottom: 0;">
+            Questions about an order, delivery timeline, or product sizing? Drop us a message or connect directly with our support desk.
+        </p>
+    </section>
+
+    <div class="fk-two-col" style="margin-top: 16px;">
+        <div class="fk-white-card">
+            <div class="fk-card-section-head">Send Us a Message</div>
+            <div style="padding: 22px 24px;">
+                <form method="POST" novalidate>
+                    {% csrf_token %}
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+                        <div class="dk-field">
+                            <label for="{{ form.name.id_for_label }}" class="dk-label">Your Name</label>
+                            {{ form.name }}
+                            {% for err in form.name.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                        </div>
+                        <div class="dk-field">
+                            <label for="{{ form.email.id_for_label }}" class="dk-label">Email Address</label>
+                            {{ form.email }}
+                            {% for err in form.email.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="dk-field">
+                        <label for="{{ form.subject.id_for_label }}" class="dk-label">Subject</label>
+                        {{ form.subject }}
+                        {% for err in form.subject.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                    </div>
+
+                    <div class="dk-field">
+                        <label for="{{ form.message.id_for_label }}" class="dk-label">Message</label>
+                        {{ form.message }}
+                        {% for err in form.message.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                    </div>
+
+                    <button type="submit" class="dk-btn dk-btn-primary dk-btn-lg">Send Inquiry</button>
+                </form>
+            </div>
+        </div>
+
+        <aside style="display: flex; flex-direction: column; gap: 14px;">
+            <div class="fk-white-card" style="padding: 22px;">
+                <h2 style="font-size: 16px; font-weight: 700; margin: 0 0 14px;">Direct Support Channels</h2>
+                <div style="display: flex; flex-direction: column; gap: 14px; font-size: 14px; color: var(--ink-secondary);">
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase;">Customer Care Phone</div>
+                        <a href="tel:{{ support_phone }}" class="mono" style="font-weight: 700; font-size: 15px; color: var(--fk-blue);">{{ support_phone }}</a>
+                    </div>
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase;">Support Email</div>
+                        <a href="mailto:{{ support_email }}" style="font-weight: 600; color: var(--fk-blue);">{{ support_email }}</a>
+                    </div>
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase;">Registered Office</div>
+                        <p style="margin: 4px 0 0; line-height: 1.6;">
+                            DesiKart Internet Private Store<br>
+                            Asansol, Railway Colony<br>
+                            West Bengal, India
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fk-white-card" style="padding: 20px; background: var(--dk-gold-soft); border: 1px solid #f0d77d;">
+                <div style="font-family: var(--font-display); font-size: 15px; font-weight: 800; color: var(--dk-obsidian); margin-bottom: 6px;">Need Order Tracking?</div>
+                <p style="font-size: 13px; color: var(--ink-secondary); margin: 0 0 12px; line-height: 1.55;">
+                    View real-time order progress, download summaries, or cancel pending orders directly from your account page.
+                </p>
+                <a href="{% url 'profile' %}" class="dk-btn dk-btn-primary dk-btn-sm">Go to My Orders</a>
+            </div>
+        </aside>
+    </div>
+</div>
+{% endblock %}

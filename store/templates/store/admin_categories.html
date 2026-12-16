@@ -1,0 +1,112 @@
+{% extends 'store/admin_base.html' %}
+
+{% block title %}Categories — DesiKart Studio{% endblock %}
+{% block page_heading %}Departments &amp; Categories{% endblock %}
+
+{% block admin_content %}
+<div class="dk-form-grid">
+    <section class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Active Departments ({{ categories_list|length }})</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Click Edit to rename or replace a department thumbnail</span>
+            </div>
+        </div>
+
+        <div class="dk-table-wrap" tabindex="0" role="region" aria-label="Categories table">
+            <table class="dk-table">
+                <thead>
+                    <tr>
+                        <th>Department</th>
+                        <th>Slug</th>
+                        <th>Products</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cat in categories_list %}
+                    <tr>
+                        <td data-label="Department">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--bg-subtle); border: 1px solid var(--hairline); flex-shrink: 0; display: flex; align-items: center; justify-content: center;">
+                                    {% if cat.image %}
+                                        <img src="{{ cat.image.url }}" alt="{{ cat.name }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                    {% else %}
+                                        <span style="font-size: 12px; font-weight: 700; color: var(--ink-muted);">{{ cat.name|slice:":1"|upper }}</span>
+                                    {% endif %}
+                                </div>
+                                <strong style="font-weight: 600;">{{ cat.name }}</strong>
+                            </div>
+                        </td>
+                        <td data-label="Slug" class="mono" style="font-size: 12.5px; color: var(--ink-muted);">{{ cat.slug }}</td>
+                        <td data-label="Products">
+                            <a href="{% url 'admin_products_list' %}?category={{ cat.slug }}" class="dk-badge dk-badge-neutral mono">
+                                {{ cat.product_count }}
+                            </a>
+                        </td>
+                        <td data-label="Actions">
+                            <div style="display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap;">
+                                <details>
+                                    <summary class="dk-btn dk-btn-secondary dk-btn-sm" style="list-style: none;">Edit</summary>
+                                    <form method="POST" action="{% url 'admin_category_edit' cat.id %}" enctype="multipart/form-data" style="margin-top: 10px; padding: 12px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--bg-subtle); min-width: 220px;">
+                                        {% csrf_token %}
+                                        <div class="dk-field" style="margin-bottom: 10px;">
+                                            <label class="dk-label" style="font-size: 12px;">Name</label>
+                                            <input type="text" name="name" value="{{ cat.name }}" class="dk-input" style="min-height: 36px;" required>
+                                        </div>
+                                        <div class="dk-field" style="margin-bottom: 10px;">
+                                            <label class="dk-label" style="font-size: 12px;">Replace image</label>
+                                            <input type="file" name="image" accept="image/jpeg,image/png,image/webp" style="font-size: 12px;">
+                                        </div>
+                                        <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm">Save</button>
+                                    </form>
+                                </details>
+
+                                <form
+                                    method="POST"
+                                    action="{% url 'admin_category_delete' cat.id %}"
+                                    style="margin: 0;"
+                                    data-confirm-title="Delete department"
+                                    data-confirm-message="Delete '{{ cat.name }}'? Only empty departments with 0 products can be removed."
+                                    data-confirm-label="Delete"
+                                >
+                                    {% csrf_token %}
+                                    <button type="submit" class="dk-btn dk-btn-danger dk-btn-sm" {% if cat.product_count > 0 %}disabled title="Reassign products first"{% endif %}>
+                                        Delete
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" style="text-align: center; color: var(--ink-muted);">No categories created yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <h2 class="dk-admin-card-title">Add New Department</h2>
+        </div>
+
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="dk-field">
+                <label for="{{ form.name.id_for_label }}" class="dk-label">Department name</label>
+                {{ form.name }}
+                {% for error in form.name.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="dk-field">
+                <label for="{{ form.image.id_for_label }}" class="dk-label">Circular thumbnail photo (optional)</label>
+                {{ form.image }}
+                {% for error in form.image.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <button type="submit" class="dk-btn dk-btn-primary">Create Department</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

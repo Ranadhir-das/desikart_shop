@@ -1,68 +1,134 @@
 {% extends 'store/base.html' %}
-{% block title %}Desi Kart | Secure Delivery Checkout{% endblock %}
+
+{% block title %}Secure Checkout — DesiKart{% endblock %}
 
 {% block content %}
-<div class="container" style="margin-top: 40px;">
-    <div class="row">
-        <div class="col-md-7">
-            <div style="background: #ffffff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
-                <h4 style="font-weight: 700; color: #212121; margin-top: 0; margin-bottom: 25px; text-transform: uppercase; font-size: 16px; border-bottom: 1px solid #f0f0f0; padding-bottom: 10px;">
-                    Delivery Address Details
-                </h4>
-                
-                <form method="POST">
-                    {% csrf_token %}
-                    <div class="row">
-                        <div class="col-sm-6 form-group">
-                            <label style="font-size: 13px; color: #555;">Full Name</label>
-                            <input type="text" name="full_name" class="form-control" style="height: 40px; border-radius: 4px;" required>
+<div class="fk-container">
+    <div class="fk-two-col">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            <!-- Step 1: Login Verified -->
+            <div class="fk-white-card">
+                <div class="fk-step-bar fk-step-bar-done">
+                    <span class="fk-step-num">1</span>
+                    <span>Login</span>
+                    <span style="margin-left: auto; color: var(--ink-primary); font-weight: 600; text-transform: none;">
+                        {{ user.get_full_name|default:user.username }} ({{ user.email|default:user.username }})
+                    </span>
+                </div>
+            </div>
+
+            <!-- Step 2: Delivery Address & Payment -->
+            <div class="fk-white-card">
+                <div class="fk-step-bar">
+                    <span class="fk-step-num">2</span>
+                    <span>Delivery Address &amp; Order Confirmation</span>
+                </div>
+
+                <div style="padding: 22px 24px;">
+                    <form method="POST" novalidate>
+                        {% csrf_token %}
+                        {% if buy_now_id %}
+                            <input type="hidden" name="buy_now" value="{{ buy_now_id }}">
+                            <input type="hidden" name="qty" value="{{ buy_now_qty|default:1 }}">
+                        {% endif %}
+
+                        {% if form.non_field_errors %}
+                            <div class="dk-alert dk-alert-danger" style="margin-bottom: 16px;">
+                                {{ form.non_field_errors }}
+                            </div>
+                        {% endif %}
+
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+                            <div class="dk-field">
+                                <label for="{{ form.full_name.id_for_label }}" class="dk-label">Full Name</label>
+                                {{ form.full_name }}
+                                {% for error in form.full_name.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+                            </div>
+
+                            <div class="dk-field">
+                                <label for="{{ form.phone_number.id_for_label }}" class="dk-label">10-Digit Mobile Number</label>
+                                {{ form.phone_number }}
+                                {% for error in form.phone_number.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+                            </div>
                         </div>
-                        <div class="col-sm-6 form-group">
-                            <label style="font-size: 13px; color: #555;">10-Digit Mobile Number</label>
-                            <input type="text" name="phone_number" class="form-control" style="height: 40px; border-radius: 4px;" required>
+
+                        <div class="dk-field">
+                            <label for="{{ form.shipping_address.id_for_label }}" class="dk-label">Address (Area and Street)</label>
+                            {{ form.shipping_address }}
+                            {% for error in form.shipping_address.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
                         </div>
-                    </div>
-                    <div class="form-group">
-                        <label style="font-size: 13px; color: #555;">Detailed Shipping Address (Area and Street)</label>
-                        <textarea name="shipping_address" class="form-control" rows="4" style="border-radius: 4px;" required></textarea>
-                    </div>
-                    <div class="row">
-                        <div class="col-sm-6 form-group">
-                            <label style="font-size: 13px; color: #555;">City / District / Town</label>
-                            <input type="text" name="city" class="form-control" style="height: 40px; border-radius: 4px;" required>
+
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+                            <div class="dk-field">
+                                <label for="{{ form.city.id_for_label }}" class="dk-label">City / District / Town</label>
+                                {{ form.city }}
+                                {% for error in form.city.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+                            </div>
+
+                            <div class="dk-field">
+                                <label for="{{ form.pincode.id_for_label }}" class="dk-label">Pincode</label>
+                                {{ form.pincode }}
+                                {% for error in form.pincode.errors %}<span class="dk-field-error">{{ error }}</span>{% endfor %}
+                            </div>
                         </div>
-                        <div class="col-sm-6 form-group">
-                            <label style="font-size: 13px; color: #555;">Pincode</label>
-                            <input type="text" name="pincode" class="form-control" style="height: 40px; border-radius: 4px;" required>
+
+                        <div style="margin-bottom: 16px;">
+                            <label style="display: inline-flex; align-items: center; gap: 9px; font-size: 13px; color: var(--ink-primary); font-weight: 500; cursor: pointer;">
+                                {{ form.save_to_profile }}
+                                <span>Save this address to my profile for faster checkout next time</span>
+                            </label>
                         </div>
-                    </div>
-                    
-                    <button type="submit" class="btn btn-primary btn-block" style="background-color: #fb641b; border: none; font-weight: 700; height: 46px; border-radius: 4px; margin-top: 20px; text-transform: uppercase; font-size: 15px;">
-                        Confirm & Order (Cash on Delivery)
-                    </button>
-                </form>
+
+                        <div style="padding: 14px 16px; border: 1px solid #f0d77d; background: var(--dk-gold-soft); border-radius: 10px; margin-bottom: 18px; font-size: 13px; color: var(--dk-obsidian); font-weight: 600;">
+                            Payment Method: Cash on Delivery (Pay at your doorstep upon delivery &middot; Instant email confirmation included)
+                        </div>
+
+                        <button type="submit" class="dk-btn dk-btn-buy dk-btn-lg" style="min-width: 260px;">
+                            Deliver Here &amp; Confirm Order
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
 
-        <!-- Sticky Cart Pricing Summary Information Column -->
-        <div class="col-md-5">
-            <div style="background: #ffffff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
-                <h4 style="font-weight: 700; border-bottom: 1px solid #f0f0f0; padding-bottom: 10px; margin-top: 0; color: #878787; text-transform: uppercase; font-size: 13px;">Order Items Breakdown</h4>
-                
+        <aside class="fk-white-card" style="position: sticky; top: 76px;">
+            <div class="fk-card-section-head">Price Details</div>
+            <div class="fk-price-summary-body">
                 {% for item in checkout_items %}
-                <div style="display: flex; justify-content: space-between; align-items: center; margin: 12px 0; font-size: 14px;">
-                    <span style="color: #212121; font-weight: 500;">{{ item.product.name }} <small class="text-muted">x{{ item.quantity }}</small></span>
-                    <span style="font-weight: 600; color: #212121;">₹{{ item.subtotal }}</span>
-                </div>
+                    <div class="dk-summary-row" style="align-items: flex-start; gap: 10px;">
+                        <span>{{ item.product.name }} <strong class="mono">&times;{{ item.quantity }}</strong></span>
+                        <span class="mono" style="font-weight: 600;">₹{{ item.subtotal }}</span>
+                    </div>
                 {% endfor %}
-                
-                <div style="border-top: 1px dashed #e0e0e0; padding-top: 15px; margin-top: 15px; display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; color: #212121;">
-                    <span>Total Bill</span>
-                    <span>₹{{ total_price }}</span>
+
+                {% if total_savings > 0 %}
+                <div class="dk-summary-row" style="border-top: 1px solid var(--hairline); padding-top: 12px;">
+                    <span>MRP Total</span>
+                    <span class="mono">₹{{ mrp_total }}</span>
                 </div>
+                <div class="dk-summary-row">
+                    <span>Savings</span>
+                    <span class="mono" style="color: var(--fk-green); font-weight: 600;">&minus; ₹{{ total_savings }}</span>
+                </div>
+                {% endif %}
+
+                <div class="dk-summary-row">
+                    <span>Delivery Charges</span>
+                    <span style="color: var(--fk-green); font-weight: 700;">FREE</span>
+                </div>
+
+                <div class="dk-summary-total">
+                    <span>Total Payable</span>
+                    <span class="mono">₹{{ total_price }}</span>
+                </div>
+
+                {% if total_savings > 0 %}
+                    <div class="fk-savings-banner">
+                        Your Total Savings on this order ₹{{ total_savings }}
+                    </div>
+                {% endif %}
             </div>
-        </div>
-        </div>
+        </aside>
     </div>
 </div>
 {% endblock %}
