@@ -2509,6 +2509,17 @@
     justify-content: center;
     padding: 7px 12px;
   }
+  .ud-top-links {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 10px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .ud-top-links::-webkit-scrollbar {
+    display: none;
+  }
   .ud-header-inner {
     flex-wrap: wrap;
     padding: 10px 12px;
@@ -2545,15 +2556,18 @@
     min-height: 245px;
   }
   .ud-slide {
-    padding: 24px 42px 50px;
+    padding: 24px 52px 50px;
+  }
+  .ud-slide-title {
+    font-size: 23px;
   }
   .ud-carousel-controls {
-    left: 42px;
+    left: 52px;
     bottom: 14px;
   }
   .ud-carousel-arrow {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
   }
   .ud-trust-bar {
     grid-template-columns: 1fr;
