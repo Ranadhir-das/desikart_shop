@@ -1,48 +1,63 @@
 <div class="dk-card-perspective">
     <article class="ud-card" data-tilt-3d data-tilt-max="4">
-        <a href="{% url 'product_detail' item.id %}" class="ud-card-frame">
-            {% if not item.is_in_stock %}
-                <span class="ud-card-corner-badge is-oos">Sold Out</span>
-            {% elif item.discount_percentage > 0 %}
-                <span class="ud-card-corner-badge">{{ item.discount_percentage }}% OFF</span>
-            {% else %}
-                <span class="ud-card-corner-badge is-new">New</span>
-            {% endif %}
-
-            <div class="ud-card-top-meta">
-                {% if item.total_reviews > 0 %}
-                    <span class="ud-rating-chip">
-                        <span class="star">&#9733;</span>
-                        <span>{{ item.average_rating }}</span>
-                    </span>
+        <div class="ud-card-frame-wrap">
+            <a href="{% url 'product_detail' item.id %}" class="ud-card-frame">
+                {% if not item.is_in_stock %}
+                    <span class="ud-card-corner-badge is-oos">Sold Out</span>
+                {% elif item.discount_percentage > 0 %}
+                    <span class="ud-card-corner-badge">{{ item.discount_percentage }}% OFF</span>
+                {% else %}
+                    <span class="ud-card-corner-badge is-new">New</span>
                 {% endif %}
-                {% if item.gallery_images.all|length > 0 %}
-                    <span class="fk-card-photo-pill" title="{{ item.gallery_images.all|length|add:1 }} product angles">
-                        +{{ item.gallery_images.all|length|add:1 }}
-                    </span>
-                {% endif %}
-            </div>
 
-            {% if item.image %}
-                <img
-                    src="{{ item.image.url }}"
-                    alt="{{ item.name }}"
-                    loading="lazy"
-                    class="dk-card-img-primary {% if item.secondary_image_url %}has-secondary{% endif %}"
-                    style="view-transition-name: product-img-{{ item.id }};"
-                >
-                {% if item.secondary_image_url %}
+                <div class="ud-card-top-meta">
+                    {% if item.total_reviews > 0 %}
+                        <span class="ud-rating-chip">
+                            <span class="star">&#9733;</span>
+                            <span>{{ item.average_rating }}</span>
+                        </span>
+                    {% endif %}
+                    {% if item.gallery_images.all|length > 0 %}
+                        <span class="fk-card-photo-pill" title="{{ item.gallery_images.all|length|add:1 }} product angles">
+                            +{{ item.gallery_images.all|length|add:1 }}
+                        </span>
+                    {% endif %}
+                </div>
+
+                {% if item.image %}
                     <img
-                        src="{{ item.secondary_image_url }}"
-                        alt="{{ item.name }} alternate view"
+                        src="{{ item.image.url }}"
+                        alt="{{ item.name }}"
                         loading="lazy"
-                        class="dk-card-img-secondary"
+                        class="dk-card-img-primary {% if item.secondary_image_url %}has-secondary{% endif %}"
+                        style="view-transition-name: product-img-{{ item.id }};"
                     >
+                    {% if item.secondary_image_url %}
+                        <img
+                            src="{{ item.secondary_image_url }}"
+                            alt="{{ item.name }} alternate view"
+                            loading="lazy"
+                            class="dk-card-img-secondary"
+                        >
+                    {% endif %}
+                {% else %}
+                    <span style="font-size: 13px; color: var(--ink-muted);">No image</span>
                 {% endif %}
-            {% else %}
-                <span style="font-size: 13px; color: var(--ink-muted);">No image</span>
-            {% endif %}
-        </a>
+            </a>
+
+            <button
+                type="button"
+                class="ud-wishlist-btn {% if item.id in wishlist_product_ids %}is-saved{% endif %}"
+                data-wishlist-toggle="{% url 'toggle_wishlist' item.id %}"
+                aria-pressed="{% if item.id in wishlist_product_ids %}true{% else %}false{% endif %}"
+                aria-label="{% if item.id in wishlist_product_ids %}Remove {{ item.name }} from wishlist{% else %}Save {{ item.name }} to wishlist{% endif %}"
+                title="Save to Wishlist"
+            >
+                <svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                </svg>
+            </button>
+        </div>
 
         <div class="ud-deal-status">
             {% if not item.is_in_stock %}
@@ -68,6 +83,10 @@
             <h3 class="ud-card-title" title="{{ item.name }}">{{ item.name }}</h3>
         </a>
 
+        {% if item.rec_reason %}
+            <div class="ud-rec-reason" title="{{ item.rec_reason }}">{{ item.rec_reason }}</div>
+        {% endif %}
+
         <div class="ud-card-subprice">
             {% if item.discount_price %}
                 <span>MRP <span class="fk-price-mrp">₹{{ item.price }}</span></span>
@@ -83,7 +102,7 @@
                 {% csrf_token %}
                 {% if item.is_in_stock %}
                     <button type="submit" class="ud-card-cta">
-                        <span>Add to Cart &mdash;</span>
+                        <span class="ud-cta-verb">Add<span class="ud-cta-verb-ext"> to Cart</span><span class="ud-cta-dash" aria-hidden="true"> &mdash;</span></span>
                         <span class="ud-cta-price">₹{{ item.effective_price }}</span>
                     </button>
                 {% else %}

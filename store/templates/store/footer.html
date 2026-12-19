@@ -1,95 +1,116 @@
 {% load static %}
-<footer class="fk-footer">
-    <div class="fk-footer-grid">
-        <div>
-            <div style="margin-bottom: 14px;">
-                <a href="{% url 'home' %}" aria-label="DesiKart Home">
+<footer class="fk-footer" role="contentinfo">
+    <div class="fk-footer-inner">
+        <div class="fk-footer-grid">
+            <!-- Brand & Guarantees -->
+            <div class="fk-footer-brand-col">
+                <a href="{% url 'home' %}" class="fk-footer-logo-link" aria-label="DesiKart Home">
                     <img
                         src="{% static 'store/img/desikart-logo-dark.svg' %}"
                         alt="DesiKart"
-                        width="160"
-                        height="36"
-                        style="height: 36px; width: auto;"
+                        width="148"
+                        height="33"
                     >
                 </a>
+                <p class="fk-footer-desc">
+                    Everyday online store for apparel, audio tech, footwear, home essentials, and personal care with verified buyer reviews and automatic price-drop alerts.
+                </p>
+
+                <div class="fk-footer-guarantees">
+                    <span class="fk-footer-guarantee">
+                        <svg class="dk-icon dk-icon-xs" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="1" y="3" width="15" height="13" rx="1"/>
+                            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+                            <circle cx="5.5" cy="18.5" r="2.5"/>
+                            <circle cx="18.5" cy="18.5" r="2.5"/>
+                        </svg>
+                        Free pan-India delivery
+                    </span>
+                    <span class="fk-footer-guarantee">
+                        <svg class="dk-icon dk-icon-xs" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="2" y="6" width="20" height="12" rx="2"/>
+                            <circle cx="12" cy="12" r="2"/>
+                        </svg>
+                        Cash on delivery
+                    </span>
+                    <span class="fk-footer-guarantee">
+                        <svg class="dk-icon dk-icon-xs" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        </svg>
+                        Verified reviews
+                    </span>
+                </div>
             </div>
-            <p style="font-size: 13.5px; color: #9ca3af; line-height: 1.7; margin: 0 0 14px;">
-                Everyday modern marketplace for apparel, audio tech, home essentials, and botanical personal care — powered by smart recommendations, verified reviews, and instant price-drop alerts.
-            </p>
-            <ul>
-                <li><a href="{% url 'about_us' %}">About Us &amp; Our Story</a></li>
-                <li><a href="{% url 'contact_us' %}">Contact Us &amp; 24&times;7 Support</a></li>
-            </ul>
-        </div>
 
-        <div>
-            <h4>Shop Departments</h4>
-            <ul>
-                <li><a href="{% url 'home' %}">All Products</a></li>
-                {% for category in categories %}
-                    <li><a href="{% url 'home' %}?category={{ category.slug }}#catalog">{{ category.name }}</a></li>
-                {% endfor %}
-                <li><a href="{% url 'home' %}?sort=rating#catalog">Top Rated Bestsellers</a></li>
-                <li><a href="{% url 'home' %}?max_price=999#catalog">Deals Under ₹999</a></li>
-            </ul>
-        </div>
+            <!-- Shop Column -->
+            <div>
+                <h4>Shop</h4>
+                <ul>
+                    <li><a href="{% url 'home' %}">All products</a></li>
+                    {% for category in categories %}
+                        <li><a href="{% url 'home' %}?category={{ category.slug }}#catalog">{{ category.name }}</a></li>
+                    {% endfor %}
+                    <li><a href="{% url 'home' %}?sort=rating#catalog">Top rated</a></li>
+                    <li><a href="{% url 'home' %}?max_price=999#catalog">Under ₹999</a></li>
+                </ul>
+            </div>
 
-        <div>
-            <h4>My Account</h4>
-            <ul>
-                {% if user.is_authenticated %}
-                    <li><a href="{% url 'profile' %}">My Orders &amp; Tracking</a></li>
-                    <li><a href="{% url 'profile' %}#saved-address">Saved Delivery Address</a></li>
-                    <li><a href="{% url 'cart_detail' %}">Shopping Cart</a></li>
-                    {% if user.is_staff %}
-                        <li><a href="{% url 'admin_orders_dashboard' %}">Admin Studio</a></li>
-                        <li><a href="{% url 'admin_recommendations_analytics' %}">Recommender AI</a></li>
+            <!-- Account Column -->
+            <div>
+                <h4>Account</h4>
+                <ul>
+                    {% if user.is_authenticated %}
+                        <li><a href="{% url 'profile' %}">Account overview</a></li>
+                        <li><a href="{% url 'profile' %}?section=orders">My orders</a></li>
+                        <li><a href="{% url 'profile' %}?section=addresses">Addresses &amp; location</a></li>
+                        <li><a href="{% url 'wishlist_detail' %}">Saved wishlist</a></li>
+                        <li><a href="{% url 'cart_detail' %}">Shopping cart</a></li>
+                        {% if user.is_staff %}
+                            <li><a href="{% url 'admin_orders_dashboard' %}">Admin studio</a></li>
+                        {% endif %}
+                    {% else %}
+                        <li><a href="{% url 'user_login' %}">Sign in</a></li>
+                        <li><a href="{% url 'send_signup_otp' %}">Create account</a></li>
+                        <li><a href="{% url 'cart_detail' %}">Shopping cart</a></li>
+                        <li><a href="{% url 'password_reset' %}">Reset password</a></li>
                     {% endif %}
-                {% else %}
-                    <li><a href="{% url 'user_login' %}">Sign In</a></li>
-                    <li><a href="{% url 'send_signup_otp' %}">Create Account</a></li>
-                    <li><a href="{% url 'password_reset' %}">Forgot Password</a></li>
-                {% endif %}
-            </ul>
+                </ul>
+            </div>
+
+            <!-- Company & Support Column -->
+            <div class="fk-footer-office">
+                <h4>Support &amp; office</h4>
+                <ul style="margin-bottom: 16px;">
+                    <li><a href="{% url 'about_us' %}">About DesiKart</a></li>
+                    <li><a href="{% url 'contact_us' %}">Help &amp; contact</a></li>
+                </ul>
+                <address class="fk-footer-address">
+                    <div>DesiKart Store &middot; Railway Colony</div>
+                    <div>Asansol, West Bengal, India</div>
+                    <div class="fk-footer-contact-links">
+                        <a href="tel:+918927121713" class="mono">+91 89271 21713</a>
+                        <a href="mailto:desikart2026@gmail.com">desikart2026@gmail.com</a>
+                    </div>
+                </address>
+            </div>
         </div>
 
-        <div class="fk-footer-office">
-            <h4>Registered Office</h4>
-            <p style="font-size: 13.5px; color: #d1d5db; line-height: 1.75; margin: 0;">
-                DesiKart Internet Private Store<br>
-                Asansol, Railway Colony<br>
-                West Bengal, India<br>
-                Phone: <span class="mono">+91 89271 21713</span><br>
-                Support: desikart2026@gmail.com
-            </p>
-        </div>
-    </div>
-
-    <div class="fk-footer-bottom">
-        <div class="fk-trust-pills">
-            <span class="fk-trust-pill">
-                <svg class="dk-icon dk-icon-sm" style="color: var(--dk-gold);" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                </svg>
-                100% Verified Reviews
-            </span>
-            <span class="fk-trust-pill">
-                <svg class="dk-icon dk-icon-sm" style="color: var(--dk-gold);" viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="1" y="3" width="15" height="13" rx="1"/>
-                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
-                    <circle cx="5.5" cy="18.5" r="2.5"/>
-                    <circle cx="18.5" cy="18.5" r="2.5"/>
-                </svg>
-                Free Pan-India Delivery
-            </span>
-            <span class="fk-trust-pill">
-                <svg class="dk-icon dk-icon-sm" style="color: var(--dk-gold);" viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="2" y="6" width="20" height="12" rx="2"/>
-                    <circle cx="12" cy="12" r="2"/>
-                </svg>
-                Cash on Delivery
+        <div class="fk-footer-bottom">
+            <span>&copy; {% now "Y" %} DesiKart. All rights reserved.</span>
+            <span class="fk-footer-credit">
+                Built by
+                <a
+                    href="https://github.com/Ranadhir-das"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="fk-footer-author-link"
+                >
+                    <svg class="dk-icon dk-icon-xs" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/>
+                    </svg>
+                    <span>Ranadhir</span>
+                </a>
             </span>
         </div>
-        <span>&copy; {% now "Y" %} DesiKart &middot; Built by Ranadhir, Deepak &amp; Souvik</span>
     </div>
 </footer>

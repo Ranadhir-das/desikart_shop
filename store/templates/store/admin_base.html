@@ -22,10 +22,12 @@
 <body class="dk-admin-body">
     <div class="dk-admin-mobile-nav" aria-label="Admin mobile navigation">
         <a href="{% url 'admin_orders_dashboard' %}" class="dk-admin-nav-link {% if active_section == 'orders' %}is-active{% endif %}">Orders</a>
+        <a href="{% url 'admin_analytics_reports' %}" class="dk-admin-nav-link {% if active_section == 'analytics' %}is-active{% endif %}">Reports</a>
         <a href="{% url 'admin_products_list' %}" class="dk-admin-nav-link {% if active_section == 'products' %}is-active{% endif %}">Products</a>
         <a href="{% url 'admin_categories_manage' %}" class="dk-admin-nav-link {% if active_section == 'categories' %}is-active{% endif %}">Categories</a>
         <a href="{% url 'admin_customers_list' %}" class="dk-admin-nav-link {% if active_section == 'customers' %}is-active{% endif %}">Customers</a>
         <a href="{% url 'admin_reviews_list' %}" class="dk-admin-nav-link {% if active_section == 'reviews' %}is-active{% endif %}">Reviews</a>
+        <a href="{% url 'admin_coupons_manage' %}" class="dk-admin-nav-link {% if active_section == 'coupons' %}is-active{% endif %}">Coupons</a>
         <a href="{% url 'admin_recommendations_analytics' %}" class="dk-admin-nav-link {% if active_section == 'recommendations' %}is-active{% endif %}">ML AI</a>
         <a href="{% url 'home' %}" class="dk-admin-nav-link">Storefront</a>
     </div>
@@ -89,10 +91,28 @@
                         <span class="dk-nav-count">{{ nav_reviews_count }}</span>
                     {% endif %}
                 </a>
+                <a href="{% url 'admin_coupons_manage' %}" class="dk-admin-nav-link {% if active_section == 'coupons' %}is-active{% endif %}">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                        <line x1="7" y1="7" x2="7.01" y2="7"/>
+                    </svg>
+                    <span>Promo Codes</span>
+                    {% if nav_coupons_count %}
+                        <span class="dk-nav-count is-gold">{{ nav_coupons_count }}</span>
+                    {% endif %}
+                </a>
             </nav>
 
             <nav class="dk-admin-nav-group" aria-label="Intelligence">
                 <span class="dk-admin-nav-label">Intelligence</span>
+                <a href="{% url 'admin_analytics_reports' %}" class="dk-admin-nav-link {% if active_section == 'analytics' %}is-active{% endif %}">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <line x1="18" y1="20" x2="18" y2="10"/>
+                        <line x1="12" y1="20" x2="12" y2="4"/>
+                        <line x1="6" y1="20" x2="6" y2="14"/>
+                    </svg>
+                    <span>Reports &amp; Charts</span>
+                </a>
                 <a href="{% url 'admin_recommendations_analytics' %}" class="dk-admin-nav-link {% if active_section == 'recommendations' %}is-active{% endif %}">
                     <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
@@ -151,8 +171,90 @@
         <div class="dk-admin-main">
             <header class="dk-admin-topbar">
                 <h1 class="dk-admin-title">{% block page_heading %}Operations{% endblock %}</h1>
-                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <div class="dk-admin-topbar-actions">
                     {% block topbar_actions %}{% endblock %}
+
+                    <!-- Global Admin Quick Search (⌘K) -->
+                    <button
+                        type="button"
+                        id="dkAdminSearchTrigger"
+                        class="dk-topbar-icon-btn dk-search-trigger"
+                        aria-label="Quick search orders, products, customers (Command+K)"
+                        title="Quick Search (⌘K)"
+                        data-search-url="{% url 'admin_global_search_api' %}"
+                    >
+                        <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"/>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
+                        <span class="dk-search-kbd mono">⌘K</span>
+                    </button>
+
+                    <!-- Operational Notification Bell Center -->
+                    <div
+                        class="dk-notif-wrap"
+                        data-admin-notifications
+                        data-poll-url="{% url 'admin_notifications_api' %}"
+                        data-read-all-url="{% url 'admin_notifications_mark_all_read' %}"
+                        data-clear-read-url="{% url 'admin_notifications_clear_read' %}"
+                    >
+                        <button
+                            type="button"
+                            id="dkNotifBellBtn"
+                            class="dk-topbar-icon-btn dk-notif-bell-btn"
+                            aria-expanded="false"
+                            aria-controls="dkNotifPanel"
+                            aria-label="Notifications ({% if nav_unread_notifications %}{{ nav_unread_notifications }} unread{% else %}no unread{% endif %})"
+                            title="Notifications"
+                        >
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                            </svg>
+                            <span
+                                id="dkNotifBadge"
+                                class="dk-notif-badge mono"
+                                {% if not nav_unread_notifications %}hidden{% endif %}
+                            >{% if nav_unread_notifications > 99 %}99+{% else %}{{ nav_unread_notifications|default:0 }}{% endif %}</span>
+                        </button>
+
+                        <div id="dkNotifPanel" class="dk-notif-panel" role="region" aria-label="Admin notifications" hidden>
+                            <div class="dk-notif-panel-head">
+                                <div>
+                                    <strong>Notifications</strong>
+                                    <span id="dkNotifUnreadLabel" class="dk-notif-sub">{{ nav_unread_notifications|default:0 }} unread</span>
+                                </div>
+                                <div class="dk-notif-head-actions">
+                                    <button type="button" id="dkNotifReadAllBtn" class="dk-notif-text-btn">Mark all read</button>
+                                    <button type="button" id="dkNotifClearReadBtn" class="dk-notif-text-btn">Clear read</button>
+                                </div>
+                            </div>
+
+                            <div class="dk-notif-tabs" role="tablist" aria-label="Filter notifications">
+                                <button type="button" class="dk-notif-tab is-active" data-notif-tab="all" role="tab" aria-selected="true">
+                                    All <span class="mono" data-notif-count="all">{{ nav_notifications.counts_by_cat.all|default:0 }}</span>
+                                </button>
+                                <button type="button" class="dk-notif-tab" data-notif-tab="order" role="tab" aria-selected="false">
+                                    Orders <span class="mono" data-notif-count="order">{{ nav_notifications.counts_by_cat.order|default:0 }}</span>
+                                </button>
+                                <button type="button" class="dk-notif-tab" data-notif-tab="inventory" role="tab" aria-selected="false">
+                                    Stock <span class="mono" data-notif-count="inventory">{{ nav_notifications.counts_by_cat.inventory|default:0 }}</span>
+                                </button>
+                                <button type="button" class="dk-notif-tab" data-notif-tab="task" role="tab" aria-selected="false">
+                                    Tasks <span class="mono" data-notif-count="task">{{ nav_notifications.counts_by_cat.task|default:0 }}</span>
+                                </button>
+                            </div>
+
+                            <div id="dkNotifList" class="dk-notif-list"></div>
+
+                            <div class="dk-notif-panel-foot">
+                                <a href="{% url 'admin_orders_dashboard' %}?status=Pending">Pending Orders</a>
+                                <a href="{% url 'admin_products_list' %}?stock_filter=low">Low Stock Desk</a>
+                                <a href="{% url 'admin_analytics_reports' %}">Reports &rarr;</a>
+                            </div>
+                        </div>
+                    </div>
+
                     <span class="dk-admin-user-pill">
                         <span class="dk-admin-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
                         <span>{{ user.first_name|default:user.username }}</span>
@@ -177,6 +279,26 @@
         </div>
     </div>
 
+    <!-- Global Quick Search Palette Dialog -->
+    <dialog id="dkAdminSearchDialog" class="dk-modal dk-search-dialog" aria-labelledby="dkAdminSearchLabel">
+        <div class="dk-search-dialog-head">
+            <svg class="dk-icon dk-icon-sm" style="color: var(--ink-muted); flex-shrink: 0;" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <label id="dkAdminSearchLabel" for="dkAdminSearchInput" class="dk-sr-only">Search DesiKart Admin Studio</label>
+            <input
+                type="search"
+                id="dkAdminSearchInput"
+                class="dk-search-dialog-input"
+                placeholder="Search orders (#ID), products, customers, coupons, or actions..."
+                autocomplete="off"
+            >
+            <button type="button" id="dkAdminSearchClose" class="dk-btn dk-btn-ghost dk-btn-sm">Esc</button>
+        </div>
+        <div id="dkAdminSearchResults" class="dk-search-results" role="listbox"></div>
+    </dialog>
+
     <!-- Native Confirmation Dialog (replaces window.confirm) -->
     <dialog id="dkAdminConfirmDialog" class="dk-modal" aria-labelledby="dkConfirmTitle">
         <div class="dk-modal-head">
@@ -191,6 +313,9 @@
         </div>
     </dialog>
 
+    {% if nav_notifications %}
+        {{ nav_notifications|json_script:"admin-notifications-initial-json" }}
+    {% endif %}
     <script src="{% static 'store/js/admin.js' %}" defer></script>
     {% block extra_scripts %}{% endblock %}
 </body>

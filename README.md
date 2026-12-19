@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Python-3.11+-141414?style=flat-square&logo=python&logoColor=F5B700" alt="Python 3.11+" />
     <img src="https://img.shields.io/badge/Django-5.2-135BC6?style=flat-square&logo=django&logoColor=white" alt="Django 5.2" />
     <img src="https://img.shields.io/badge/ML%20Engine-Pure%20Python%20(5%20Models)-F5B700?style=flat-square" alt="5-Model Pure-Python ML" />
-    <img src="https://img.shields.io/badge/Tests-23%20Passing-16A34A?style=flat-square" alt="23 Automated Tests Passing" />
+    <img src="https://img.shields.io/badge/Tests-36%20Passing-16A34A?style=flat-square" alt="36 Automated Tests Passing" />
     <img src="https://img.shields.io/badge/Frontend-Zero%20Frameworks%20%2F%203D%20UI-141414?style=flat-square" alt="Zero-Framework 3D UI" />
   </p>
 </div>
@@ -63,9 +63,12 @@ Real-time offline evaluation metrics across all 5 recommendation strategies (Cat
 
 ### Shopper Experience & Storefront
 - **3-Tier Navigation & Live Autocomplete**: Debounced, XSS-safe, keyboard-navigable (`/api/autocomplete/`) search dropdown with product thumbnails, department labels, prices, and discount percentages.
+- **Product Variants (`ProductVariant` — Size / Color / SKU)**: Interactive pill picker on the Product Detail Page with live price override, SKU badge, and variant stock updates; distinct `(product, variant)` cart lines across both guest and logged-in carts; atomic variant stock deduction/restoration synced automatically to `Product.stock`; and full variant CRUD + `+5` restock in Admin Studio.
+- **Guest Session Cart & Auto-Merge**: Anonymous shoppers can add, increment, decrement, and remove items (including variants) inside the native `<dialog>` AJAX cart drawer without logging in; signing in or completing OTP signup seamlessly merges guest cart items into the database cart while enforcing available stock caps.
+- **Wishlist (`WishlistItem`) & Price-Drop Synergy**: One-click AJAX heart toggles on product cards and PDPs, dedicated `/wishlist/` page with `Move to Cart`, and automatic inclusion in both **Price Drop Alert** emails and personalized ML recommendations.
+- **Promo Codes & Coupons (`Coupon`)**: Percentage (with optional max discount cap) and fixed-amount promo codes with minimum spend, expiry windows, usage limits, 1-click offer chips in Cart/Checkout (seeded demo codes: `WELCOME10` and `DESI200`), atomic `used_count` increment on checkout, automatic restoration on `Pending` order cancellation, and a dedicated Admin Studio Coupons Desk (`/admin-panel/coupons/`).
 - **Multi-Angle Product Galleries (`ProductImage`)**: Upload unlimited secondary photos per product; supports hover angle swaps on cards, 3D turn transitions on the product page, and native `<dialog>` fullscreen zoom lightbox.
-- **AJAX Slide-Over Cart Drawer**: Native `<dialog>` cart drawer synced in real time across add, increment, decrement, and remove actions with stock enforcement and MRP savings breakdown.
-- **Smart Checkout & Saved Addresses (`CustomerProfile`)**: Auto-fills delivery details from saved profile addresses, supports 1-click `"Save this address to my profile"`, quantity-aware **Buy Now**, and self-service cancellation for `Pending` orders (automatically restoring inventory).
+- **Smart Account Hub, Live Current Location & Multi-Address Book (`SavedAddress`, `CustomerProfile`)**: Dedicated `/profile/` hub with account KPI cards, browser **HTML5 GPS Current Location** + reverse-geocoding (`/api/location/reverse-geocode/`) with live OpenStreetMap preview, instant 6-digit Indian pincode serviceability & City/State auto-fill (`/api/location/pincode/<pincode>/`), labeled multi-address book (`Home`, `Work`, `Other` + 1-click default & Checkout selector), inline personal details & password change, wishlist preview, order status filters, and verified buyer reviews.
 - **OTP-Verified Account Registration**: Cryptographically secure 6-digit email OTP (`secrets`), 10-minute expiry, attempt lockout, resend cooldown, optional custom username selection, and login via either email or username (`EmailOrUsernameModelBackend`).
 - **Verified Buyer Reviews**: Only shoppers with a `Delivered` order for a product can rate and review it (1–5 stars + optional photo attachment), enforced by a database uniqueness constraint (`UniqueConstraint(product, user)`).
 
@@ -82,12 +85,13 @@ Implemented in [store/services/recommendations.py](store/services/recommendation
 
 ### Automated HTML SMTP Notifications
 Implemented in [store/services/notification_service.py](store/services/notification_service.py) using Django HTML templates + plain-text fallbacks and `transaction.on_commit(...)` (gracefully logging SMTP errors without crashing transactions):
-- **Cart Price-Drop Alerts**: Automatically detects effective price drops via `pre_save`/`post_save` signals in [store/signals.py](store/signals.py) and emails shoppers who currently have that item in their cart (deduplicated per email, ignored on stock-only updates or price increases).
+- **Cart & Wishlist Price-Drop Alerts**: Automatically detects effective price drops via `pre_save`/`post_save` signals in [store/signals.py](store/signals.py) and emails shoppers who currently have that item in their cart or wishlist (deduplicated per email, ignored on stock-only updates or price increases).
 - **Order Lifecycle Emails**: Sends branded status emails with an inline 4-step progress tracker for `Pending` (Order Confirmed), `Packed`, `Shipped`, `Delivered`, and `Cancelled` orders.
 
 ### Admin Studio Operations Desk
 - **Orders & Fulfillment (`/admin-panel/orders/`)**: Monthly Chart.js revenue analytics, AOV & revenue KPIs, status filters with live counts, formula-safe CSV export (`/admin-panel/orders/export-csv/`), and printable packing slip invoices (`/admin-panel/orders/<id>/invoice/`).
-- **Products & Multi-Image Studio (`/admin-panel/products/`)**: Create/edit/delete products, drag-and-drop multi-image uploader, inline `+5` restock, 1-click Live/Hidden toggle, and Cart Watchers price-drop preview.
+- **Products, Variants & Multi-Image Studio (`/admin-panel/products/`)**: Create/edit/delete products, drag-and-drop multi-image uploader, Size/Color/SKU variant manager with per-variant `+5` restock & pause toggle, inline `+5` restock, 1-click Live/Hidden toggle, and Cart & Wishlist Watchers price-drop preview.
+- **Promo Codes & Coupons Desk (`/admin-panel/coupons/`)**: Create percentage or flat-amount coupons with min spend, max cap, usage limits, expiry dates, live Active/Paused toggle, and deletion.
 - **Departments Manager (`/admin-panel/categories/`)**: Create, rename, replace circular thumbnails, and safely delete empty departments.
 - **Customer Directory (`/admin-panel/customers/`)**: Lifetime spend (LTV), order count, saved shipping contact/city/pincode, and search.
 - **Review Moderation (`/admin-panel/reviews/`)**: Rating distribution KPIs, `5★`–`1★` filter pills, attachment previews, and confirmation-guarded deletion.
@@ -97,7 +101,10 @@ Implemented in [store/services/notification_service.py](store/services/notificat
 - Split environment settings (`desikart_project/settings/{base,dev,prod}.py`) driven by `.env` via `django-environ`, with full HTTPS/HSTS/secure-cookie enforcement in `prod.py`.
 - Atomic row-locked inventory checkout (`transaction.atomic()` + `select_for_update()`) preventing overselling and restoring stock on cancellation.
 - All state-changing endpoints enforce `POST` + CSRF protection; deleted products preserve historical order item snapshots via `OrderItem.product_name`.
-- Verified with `manage.py check --deploy` (**0 warnings**) and **23 automated tests** covering models, auth/OTP, cart/checkout, notifications, recommendations, autocomplete, and Admin Studio operations.
+- **Cache-Backed Rate Limiting & Anti-Abuse**: Protects login (IP + account brute-force limits returning HTTP `429`), OTP email issuance (IP limit + cache-backed email cooldown that resists cookie-clearing bypasses), and the Contact form.
+- **Pillow Image Verification & EXIF Sanitization**: Every uploaded product, gallery, category, and review image is verified with `Image.verify()`, auto-oriented, and re-encoded to strip EXIF/GPS metadata and reject spoofed files.
+- **Branded Error Pages**: Dedicated `404`, `403`, and `500` templates matching the DesiKart storefront aesthetic.
+- Verified with `manage.py check --deploy` (**0 warnings**) and **36 automated tests** covering models, variants, auth/OTP, rate limiting, EXIF sanitization, guest cart + merge, wishlist, coupons, checkout, live location/pincode APIs, multi-address book, notifications, recommendations, autocomplete, and Admin Studio operations.
 
 ---
 
@@ -119,28 +126,31 @@ desikart_shop/
 │       ├── dev.py                  # Local development settings
 │       └── prod.py                 # Production HTTPS/HSTS/cookie hardening
 └── store/
-    ├── models.py                   # Category, Product, ProductImage, Cart, Order, Review, CustomerProfile
-    ├── forms.py                    # Validated forms (Auth, OTP, Checkout, ProfileAddress, Product, Contact)
+    ├── models.py                   # Category, Product, ProductImage, ProductVariant, Cart, WishlistItem, Coupon, Order, Review, CustomerProfile
+    ├── forms.py                    # Validated forms + Pillow EXIF image sanitization
     ├── backends.py                 # EmailOrUsernameModelBackend
-    ├── signals.py                  # Cache invalidation + Price Drop alert detection
-    ├── context_processors.py       # Cached categories, cart count & saved user pincode
+    ├── signals.py                  # Cache invalidation, Guest-Cart auto-merge & Price Drop alerts
+    ├── context_processors.py       # Cached categories, guest/DB cart count, wishlist IDs & saved pincode
     ├── evaluation.py               # Offline ML benchmark (Coverage, Diversity, Novelty, Latency)
     ├── admin.py                    # Django Admin registrations & inlines
     ├── urls.py                     # All storefront, API, auth & Admin Studio routes
-    ├── tests.py                    # 23 automated tests
+    ├── tests.py                    # 33 automated tests
     ├── services/
-    │   ├── auth_service.py         # Secure OTP generation, hashing, expiry & lockout
-    │   ├── cart_service.py         # Stock-capped cart mutations
-    │   ├── order_service.py        # Atomic checkout, stock deduction & status transitions
+    │   ├── auth_service.py         # Secure OTP generation, hashing, expiry, cache cooldown & lockout
+    │   ├── cart_service.py         # Variant-aware DB + Guest Session Cart & auto-merge
+    │   ├── coupon_service.py       # Promo code validation, discount calculation & session state
+    │   ├── order_service.py        # Atomic checkout, variant/product stock sync, coupons & status emails
+    │   ├── rate_limit.py           # Cache-backed IP & account rate limiting
     │   ├── notification_service.py # Branded HTML order & price-drop email delivery
     │   └── recommendations.py      # 5-algorithm cached pure-Python ML engine
     ├── views/
-    │   ├── catalog.py              # Home, PDP, /api/autocomplete/, About & Contact
-    │   ├── cart.py                 # Cart page, AJAX mutations & JSON drawer summary
-    │   ├── checkout.py             # Cart/Buy-Now checkout, profile auto-fill & cancel
-    │   ├── auth.py                 # Login, OTP signup, profile & saved address updates
+    │   ├── catalog.py              # Home, PDP (variants + gallery), /api/autocomplete/, About & Contact
+    │   ├── cart.py                 # Guest/DB Cart page, AJAX mutations, promo codes & JSON drawer summary
+    │   ├── wishlist.py             # Wishlist page, AJAX heart toggle & Move to Cart
+    │   ├── checkout.py             # Variant-aware Cart/Buy-Now checkout, profile auto-fill & cancel
+    │   ├── auth.py                 # Rate-limited Login, OTP signup, profile & saved address updates
     │   ├── reviews.py              # Verified-buyer review submission & updates
-    │   └── admin_panel.py          # Full Admin Studio views, CSV export & invoices
+    │   └── admin_panel.py          # Admin Studio (Orders, Products/Variants, Coupons, Categories, Customers, Reviews, AI)
     ├── management/commands/
     │   ├── seed_demo_catalog.py    # Idempotent 6-category, 30-product catalog seeder
     │   └── evaluate_recommendations.py  # CLI benchmark for all 5 recommendation models
@@ -199,8 +209,10 @@ python manage.py runserver
 
 Open in your browser:
 - **Storefront**: http://127.0.0.1:8000/
+- **Wishlist**: http://127.0.0.1:8000/wishlist/
 - **Admin Studio (Orders & Analytics)**: http://127.0.0.1:8000/admin-panel/orders/
-- **Products & Media Studio**: http://127.0.0.1:8000/admin-panel/products/
+- **Products, Variants & Media Studio**: http://127.0.0.1:8000/admin-panel/products/
+- **Promo Codes & Coupons Desk**: http://127.0.0.1:8000/admin-panel/coupons/
 - **Recommender AI Benchmark**: http://127.0.0.1:8000/admin-panel/recommendations/
 - **Customer Directory**: http://127.0.0.1:8000/admin-panel/customers/
 - **Reviews Moderation**: http://127.0.0.1:8000/admin-panel/reviews/
@@ -211,7 +223,7 @@ Open in your browser:
 ## Testing & Useful Commands
 
 ```bash
-# Run the full automated test suite (23 tests)
+# Run the full automated test suite (36 tests)
 python manage.py test -v 2
 
 # Benchmark all 5 recommendation algorithms from the CLI
@@ -243,6 +255,6 @@ python manage.py collectstatic --noinput
 
 ---
 
-## Authors
+## Author
 
-Built by **Ranadhir**, **Deepak**, and **Souvik** — DesiKart Store, Asansol, West Bengal, India.
+Built by [**Ranadhir**](https://github.com/Ranadhir-das) — DesiKart Store, Asansol, West Bengal, India.

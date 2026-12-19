@@ -1,0 +1,23 @@
+{% extends 'store/base.html' %}
+
+{% block title %}Page Not Found — DesiKart{% endblock %}
+
+{% block content %}
+<div class="ud-container" style="max-width: 620px; padding-top: 56px; padding-bottom: 56px;">
+    <div class="fk-white-card" style="padding: 48px 32px; text-align: center;">
+        <div class="mono" style="display: inline-block; padding: 6px 14px; border-radius: 999px; background: var(--dk-gold); color: var(--dk-obsidian); font-weight: 800; font-size: 13px; margin-bottom: 16px;">
+            ERROR 404
+        </div>
+        <h1 style="font-family: var(--font-display); font-size: 26px; font-weight: 800; margin: 0 0 10px;">
+            We couldn't find that page
+        </h1>
+        <p style="font-size: 14.5px; color: var(--ink-secondary); margin: 0 0 24px; line-height: 1.6;">
+            The product or link you followed may have moved or expired. Explore today's deals on DesiKart instead.
+        </p>
+        <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+            <a href="{% url 'home' %}" class="dk-btn dk-btn-primary">Back to DesiKart Home</a>
+            <a href="{% url 'contact_us' %}" class="dk-btn dk-btn-secondary">Contact Support</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

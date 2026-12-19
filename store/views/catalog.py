@@ -9,16 +9,28 @@ from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
+from django.views.decorators.http import require_GET
 
 from store.forms import ContactInquiryForm, ReviewForm
-from store.models import Category, Order, Product, Review
+from store.models import Category, Order, Product, Review, WishlistItem
+from store.services.rate_limit import (
+    check_rate_limit,
+    get_client_ip,
+    record_rate_limit_hit,
+)
 from store.services.recommendations import (
     get_budget_based_recommendations,
     get_collaborative_recommendations,
+    get_complementary_pairings,
     get_content_based_recommendations,
     get_frequently_bought_together,
     get_hybrid_recommendations,
+    get_recently_viewed_products,
+    get_session_recent_product_ids,
+    get_user_budget_profile,
+    record_product_view,
 )
 
 logger = logging.getLogger(__name__)
@@ -59,7 +71,7 @@ def home(request):
     products_qs = (
         Product.objects.available()
         .select_related('category')
-        .prefetch_related('gallery_images')
+        .prefetch_related('gallery_images', 'variants')
         .with_rating_stats()
         .annotate(_sort_price=Coalesce('discount_price', 'price'))
     )
@@ -101,26 +113,58 @@ def home(request):
     collaborative_recommendations = []
     budget_recommendations = []
     personalized_recommendations = []
+    recently_viewed_products = []
+    budget_profile = None
+    active_budget_max = _parse_decimal((request.GET.get('budget_max') or '').strip())
+    active_budget_min = _parse_decimal((request.GET.get('budget_min') or '').strip())
+    active_budget_cat = (request.GET.get('budget_cat') or '').strip()
+
     if not category_param and not search_query:
+        recent_ids = get_session_recent_product_ids(request)
         shown_ids = set()
+
+        # 1. Top personalized shelf gets the true Multi-Signal Hybrid picks first
+        personalized_recommendations = get_hybrid_recommendations(
+            request.user,
+            num_recommendations=4,
+            recent_product_ids=recent_ids,
+        )
+        shown_ids.update(p.id for p in personalized_recommendations)
+
+        # 2. Collaborative shelf for shoppers with behavioral history
         if request.user.is_authenticated:
             collaborative_recommendations = get_collaborative_recommendations(
                 request.user,
                 num_recommendations=4,
+                exclude_products=shown_ids,
             )
             shown_ids.update(p.id for p in collaborative_recommendations)
 
-            budget_recommendations = get_budget_based_recommendations(
-                request.user,
-                num_recommendations=4,
-                exclude_products=shown_ids,
-            )
-            shown_ids.update(p.id for p in budget_recommendations)
-
-        personalized_recommendations = get_hybrid_recommendations(
+        # 3. Interactive Smart Budget Picks (works for returning buyers, active browsers, AND guests)
+        budget_profile = get_user_budget_profile(
+            user=request.user,
+            recent_product_ids=recent_ids,
+        )
+        explicit_budget_filter = bool(
+            active_budget_max is not None
+            or active_budget_min is not None
+            or active_budget_cat
+        )
+        budget_recommendations = get_budget_based_recommendations(
             request.user,
             num_recommendations=4,
-            exclude_products=shown_ids,
+            exclude_products=None if explicit_budget_filter else shown_ids,
+            max_budget=active_budget_max,
+            min_budget=active_budget_min,
+            category_slug=active_budget_cat or None,
+            recent_product_ids=recent_ids,
+            allow_cold_start=True,
+        )
+
+        # 4. Recently Viewed shelf (when shopper has explored 2+ products)
+        recently_viewed_products = get_recently_viewed_products(
+            request,
+            num_recommendations=6,
         )
 
     # Pick category-matched showcase items for the hero carousel & promo banners
@@ -160,7 +204,12 @@ def home(request):
         'is_filtered': is_filtered,
         'collaborative_recommendations': collaborative_recommendations,
         'budget_recommendations': budget_recommendations,
+        'budget_profile': budget_profile,
+        'active_budget_max': str(int(active_budget_max)) if active_budget_max is not None else '',
+        'active_budget_min': str(int(active_budget_min)) if active_budget_min is not None else '',
+        'active_budget_cat': active_budget_cat,
         'personalized_recommendations': personalized_recommendations,
+        'recently_viewed_products': recently_viewed_products,
         'featured_product': featured_product,
         'showcase_products': showcase_products,
         'promo_electronics': promo_electronics,
@@ -174,18 +223,24 @@ def home(request):
 def product_detail_view(request, product_id):
     product = get_object_or_404(
         Product.objects.select_related('category')
-        .prefetch_related('gallery_images')
+        .prefetch_related('gallery_images', 'variants')
         .with_rating_stats(),
         id=product_id,
     )
+    record_product_view(request, product)
     reviews = product.reviews.select_related('user').order_by('-created_at')
     frequently_bought_products = get_frequently_bought_together(
         product, num_recommendations=4
     )
+    pair_with_products = (
+        []
+        if frequently_bought_products
+        else get_complementary_pairings(product, num_recommendations=4)
+    )
     similar_products = get_content_based_recommendations(
         product,
         num_recommendations=4,
-        exclude_products=frequently_bought_products,
+        exclude_products=list(frequently_bought_products) + list(pair_with_products),
     )
 
     # 5-star to 1-star histogram breakdown (Flipkart style)
@@ -220,18 +275,120 @@ def product_detail_view(request, product_id):
             else:
                 review_form = ReviewForm()
 
+    active_variants = sorted(
+        [v for v in product.variants.all() if v.is_active],
+        key=lambda v: v.id,
+    )
+    default_variant = next(
+        (v for v in active_variants if v.stock > 0),
+        active_variants[0] if active_variants else None,
+    )
+    variants_json = [
+        {
+            'id': v.id,
+            'size': v.size,
+            'color': v.color,
+            'label': v.label,
+            'sku': v.sku,
+            'price': f'{v.effective_price:.2f}',
+            'stock': v.stock,
+            'in_stock': v.is_in_stock,
+        }
+        for v in active_variants
+    ]
+
     context = {
         'product': product,
         'gallery_images': product.all_images,
+        'active_variants': active_variants,
+        'default_variant': default_variant,
+        'variants_json': variants_json,
         'reviews': reviews,
         'rating_breakdown': rating_breakdown,
         'can_review': can_review,
         'user_review': user_review,
         'review_form': review_form,
         'frequently_bought_products': frequently_bought_products,
+        'pair_with_products': pair_with_products,
         'similar_products': similar_products,
     }
     return render(request, 'store/product_detail.html', context)
+
+
+@require_GET
+def budget_recommendations_api(request):
+    """
+    Live interactive Smart Budget Recommender API for instant zero-reload switching
+    between Auto-Detected Personal Budget and custom budget caps / categories.
+    """
+    max_budget = _parse_decimal((request.GET.get('max_budget') or '').strip())
+    min_budget = _parse_decimal((request.GET.get('min_budget') or '').strip())
+    category_slug = (request.GET.get('category') or '').strip()
+    try:
+        limit = min(max(int(request.GET.get('limit') or 4), 1), 8)
+    except (TypeError, ValueError):
+        limit = 4
+
+    recent_ids = get_session_recent_product_ids(request)
+    profile = get_user_budget_profile(user=request.user, recent_product_ids=recent_ids)
+    items = get_budget_based_recommendations(
+        user=request.user,
+        num_recommendations=limit,
+        max_budget=max_budget,
+        min_budget=min_budget,
+        category_slug=category_slug or None,
+        recent_product_ids=recent_ids,
+        allow_cold_start=True,
+    )
+
+    if max_budget is not None and min_budget is not None:
+        summary = f'Best value picks between ₹{int(min_budget):,} and ₹{int(max_budget):,}'
+    elif max_budget is not None:
+        summary = f'Top-rated value picks under ₹{int(max_budget):,}'
+    elif min_budget is not None:
+        summary = f'Premium top-rated picks above ₹{int(min_budget):,}'
+    else:
+        summary = profile['summary_label']
+
+    if category_slug:
+        cat_obj = Category.objects.filter(slug__iexact=category_slug).first()
+        if cat_obj:
+            summary = f'{summary} in {cat_obj.name}'
+
+    wishlist_ids = set()
+    if request.user.is_authenticated:
+        wishlist_ids = set(
+            WishlistItem.objects.filter(user=request.user).values_list('product_id', flat=True)
+        )
+
+    rendered_html = render_to_string(
+        'store/partials/_budget_cards.html',
+        {'items': items, 'wishlist_product_ids': wishlist_ids},
+        request=request,
+    )
+
+    return JsonResponse({
+        'status': 'ok',
+        'count': len(items),
+        'summary_label': summary,
+        'has_personal_budget': profile['has_personal_budget'],
+        'detected_budget': profile['overall_budget'],
+        'rendered_html': rendered_html,
+        'items': [
+            {
+                'id': p.id,
+                'name': p.name,
+                'category': p.category.name if p.category_id else '',
+                'price': str(p.effective_price),
+                'mrp': str(p.price),
+                'discount_pct': p.discount_percentage,
+                'rating': p.average_rating,
+                'reason': getattr(p, 'rec_reason', ''),
+                'url': reverse('product_detail', kwargs={'product_id': p.id}),
+            }
+            for p in items
+        ],
+    })
 
 
 def autocomplete_suggestions(request):
@@ -290,8 +447,30 @@ def contact_us(request):
     support_phone = getattr(settings, 'SUPPORT_PHONE', '+91 89271 21713')
 
     if request.method == 'POST':
+        client_ip = get_client_ip(request)
+        allowed, retry_after = check_rate_limit(
+            'contact_us', client_ip, limit=5, window_seconds=900
+        )
+        if not allowed:
+            messages.warning(
+                request,
+                f'You have sent several inquiries recently. Please wait {retry_after} seconds before sending another.',
+            )
+            form = ContactInquiryForm(request.POST)
+            return render(
+                request,
+                'store/contact_us.html',
+                {
+                    'form': form,
+                    'support_email': support_email,
+                    'support_phone': support_phone,
+                },
+                status=429,
+            )
+
         form = ContactInquiryForm(request.POST)
         if form.is_valid():
+            record_rate_limit_hit('contact_us', client_ip, window_seconds=900)
             data = form.cleaned_data
             try:
                 send_mail(

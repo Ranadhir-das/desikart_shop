@@ -1,100 +1,520 @@
 {% extends 'store/base.html' %}
 
-{% block title %}My Account &amp; Orders — DesiKart{% endblock %}
+{% block title %}My Account — DesiKart{% endblock %}
 
 {% block content %}
 <div class="fk-container">
-    <div class="dk-profile-grid">
-        <aside class="fk-white-card" style="padding: 20px;">
-            <div style="display: flex; align-items: center; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--hairline); margin-bottom: 14px;">
-                <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--dk-obsidian); color: var(--dk-gold); display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 18px; font-weight: 800; flex-shrink: 0;">
-                    {{ user.first_name|default:user.username|slice:":1"|upper }}
+    <div class="dk-account-layout {% if has_explicit_section %}is-mobile-detail{% else %}is-mobile-hub{% endif %}">
+        <!-- Account Sidebar (Desktop rail / Mobile dedicated Account Hub menu) -->
+        <aside class="dk-account-rail">
+            <div class="dk-account-card dk-account-user-card">
+                <div class="dk-account-user-row">
+                    <div class="dk-account-monogram" aria-hidden="true">
+                        {{ display_name|slice:":1"|upper }}
+                    </div>
+                    <div style="min-width: 0; flex: 1;">
+                        <div class="dk-account-user-name">{{ display_name }}</div>
+                        <div class="dk-account-user-sub">{{ user.email|default:user.username }}</div>
+                    </div>
                 </div>
-                <div style="min-width: 0;">
-                    <div style="font-size: 12px; color: var(--ink-muted);">Hello,</div>
-                    <div style="font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis;">{{ display_name }}</div>
-                    <div style="font-size: 12px; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis;">{{ user.email|default:"No email set" }}</div>
-                    {% if display_phone %}
-                        <div class="mono" style="font-size: 12px; color: var(--ink-secondary); margin-top: 2px;">{{ display_phone }}</div>
-                    {% endif %}
-                </div>
+                {% if profile.location_summary %}
+                    <a href="{% url 'profile' %}?section=addresses" class="dk-rail-loc-line">
+                        <svg class="dk-icon dk-icon-xs" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                            <circle cx="12" cy="10" r="3"/>
+                        </svg>
+                        <span id="dkSidebarLocText">{{ profile.location_summary }}</span>
+                    </a>
+                {% else %}
+                    <a href="{% url 'profile' %}?section=addresses" class="dk-rail-loc-line is-unset">
+                        <svg class="dk-icon dk-icon-xs" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                            <circle cx="12" cy="10" r="3"/>
+                        </svg>
+                        <span id="dkSidebarLocText">Set delivery location</span>
+                    </a>
+                {% endif %}
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 4px;">
-                <a href="#saved-address" class="dk-menu-item">Saved Shipping Address</a>
-                <a href="#my-orders" class="dk-menu-item" style="background: var(--dk-obsidian); color: #ffffff; font-weight: 600;">My Orders ({{ orders|length }})</a>
-                <a href="{% url 'cart_detail' %}" class="dk-menu-item">My Shopping Cart</a>
-                {% if user.is_staff %}
-                    <a href="{% url 'admin_orders_dashboard' %}" class="dk-menu-item">Admin Studio</a>
-                {% endif %}
-                <div class="dk-menu-divider"></div>
-                <form method="POST" action="{% url 'user_logout' %}" style="margin: 0;">
-                    {% csrf_token %}
-                    <button type="submit" class="dk-menu-item dk-menu-item-danger">Logout</button>
-                </form>
-            </div>
+            <nav class="dk-account-card dk-rail-nav" aria-label="Account sections">
+                <div class="dk-rail-nav-list">
+                    <a href="{% url 'profile' %}?section=overview" class="dk-rail-link {% if active_section == 'overview' %}is-active{% endif %}">
+                        <span class="dk-rail-icon-box" aria-hidden="true">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                        </span>
+                        <span class="dk-rail-text">
+                            <span class="dk-rail-title">Overview</span>
+                            <span class="dk-rail-desc">Summary &amp; recent activity</span>
+                        </span>
+                        <svg class="dk-icon dk-icon-xs dk-rail-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </a>
+                    <a href="{% url 'profile' %}?section=addresses" class="dk-rail-link {% if active_section == 'addresses' %}is-active{% endif %}">
+                        <span class="dk-rail-icon-box" aria-hidden="true">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        </span>
+                        <span class="dk-rail-text">
+                            <span class="dk-rail-title">Addresses</span>
+                            <span class="dk-rail-desc">Saved addresses &amp; current location</span>
+                        </span>
+                        <span class="dk-rail-count mono">{{ saved_addresses|length }}</span>
+                        <svg class="dk-icon dk-icon-xs dk-rail-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </a>
+                    <a href="{% url 'profile' %}?section=orders" class="dk-rail-link {% if active_section == 'orders' %}is-active{% endif %}">
+                        <span class="dk-rail-icon-box" aria-hidden="true">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                        </span>
+                        <span class="dk-rail-text">
+                            <span class="dk-rail-title">Orders</span>
+                            <span class="dk-rail-desc">Track shipments &amp; order history</span>
+                        </span>
+                        <span class="dk-rail-count mono">{{ order_stats.total }}</span>
+                        <svg class="dk-icon dk-icon-xs dk-rail-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </a>
+                    <a href="{% url 'profile' %}?section=wishlist" class="dk-rail-link {% if active_section == 'wishlist' %}is-active{% endif %}">
+                        <span class="dk-rail-icon-box" aria-hidden="true">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                        </span>
+                        <span class="dk-rail-text">
+                            <span class="dk-rail-title">Wishlist</span>
+                            <span class="dk-rail-desc">Saved items &amp; price-drop alerts</span>
+                        </span>
+                        <span class="dk-rail-count mono">{{ wishlist_total }}</span>
+                        <svg class="dk-icon dk-icon-xs dk-rail-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </a>
+                    <a href="{% url 'profile' %}?section=reviews" class="dk-rail-link {% if active_section == 'reviews' %}is-active{% endif %}">
+                        <span class="dk-rail-icon-box" aria-hidden="true">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                        </span>
+                        <span class="dk-rail-text">
+                            <span class="dk-rail-title">Reviews</span>
+                            <span class="dk-rail-desc">Your verified product ratings</span>
+                        </span>
+                        <span class="dk-rail-count mono">{{ user_reviews|length }}</span>
+                        <svg class="dk-icon dk-icon-xs dk-rail-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </a>
+                    <a href="{% url 'profile' %}?section=security" class="dk-rail-link {% if active_section == 'security' %}is-active{% endif %}">
+                        <span class="dk-rail-icon-box" aria-hidden="true">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        </span>
+                        <span class="dk-rail-text">
+                            <span class="dk-rail-title">Account &amp; security</span>
+                            <span class="dk-rail-desc">Personal details &amp; password</span>
+                        </span>
+                        <svg class="dk-icon dk-icon-xs dk-rail-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </a>
+                </div>
+
+                <div class="dk-rail-footer">
+                    {% if user.is_staff %}
+                    <a href="{% url 'admin_orders_dashboard' %}" class="dk-rail-link">
+                        <span class="dk-rail-icon-box" aria-hidden="true">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+                        </span>
+                        <span class="dk-rail-text">
+                            <span class="dk-rail-title">Admin studio</span>
+                        </span>
+                        <svg class="dk-icon dk-icon-xs dk-rail-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </a>
+                    {% endif %}
+                    <form method="POST" action="{% url 'user_logout' %}" style="margin: 0;">
+                        {% csrf_token %}
+                        <button type="submit" class="dk-rail-link dk-rail-link-danger">
+                            <span class="dk-rail-icon-box" aria-hidden="true">
+                                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                            </span>
+                            <span class="dk-rail-text">
+                                <span class="dk-rail-title">Sign out</span>
+                            </span>
+                        </button>
+                    </form>
+                </div>
+            </nav>
         </aside>
 
-        <section style="display: flex; flex-direction: column; gap: 14px;">
-            <!-- Saved Shipping Address Card -->
-            <div id="saved-address" class="fk-white-card">
-                <div class="fk-band-head" style="padding-bottom: 14px;">
-                    <div>
-                        <h2 class="fk-band-title" style="font-size: 17px;">Saved Shipping &amp; Delivery Address</h2>
-                        <p class="fk-band-sub">Auto-fills your delivery details during Checkout</p>
-                    </div>
-                    {% if profile.has_saved_address %}
-                        <span class="dk-badge dk-badge-success">Fast Checkout Ready</span>
-                    {% endif %}
+        <!-- Focused Active Section Workspace -->
+        <main class="dk-account-stage">
+            <!-- Mobile Back-to-Account Navigation Bar (only visible on mobile sub-pages) -->
+            <div class="dk-mobile-back-bar">
+                <a href="{% url 'profile' %}" class="dk-mobile-back-link">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                    <span>My account</span>
+                </a>
+            </div>
+            {% if active_section == 'overview' %}
+            <!-- ================= OVERVIEW SECTION ================= -->
+            <div class="dk-stage-head">
+                <div>
+                    <h1 class="dk-stage-title">Account overview</h1>
+                    <p class="dk-stage-sub">@{{ user.username }} &middot; Member since {{ user.date_joined|date:"M Y" }}</p>
                 </div>
+                <a href="{% url 'home' %}" class="dk-btn dk-btn-secondary dk-btn-sm">Browse store</a>
+            </div>
 
-                <div style="padding: 18px 20px;">
-                    {% if profile.has_saved_address %}
-                        <div class="fk-address-summary">
-                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px;">
-                                <strong style="font-size: 15px;">{{ display_name }}</strong>
-                                {% if profile.phone_number %}
-                                    <span class="mono" style="font-size: 13px; color: var(--ink-secondary);">{{ profile.phone_number }}</span>
+            <!-- Quiet 4-Column Stat Bar -->
+            <div class="dk-account-card dk-stat-strip">
+                <a href="{% url 'profile' %}?section=orders" class="dk-stat-cell">
+                    <span class="dk-stat-label">Orders</span>
+                    <strong class="dk-stat-value mono">{{ order_stats.total }}</strong>
+                    <span class="dk-stat-meta">{% if order_stats.active %}{{ order_stats.active }} in progress{% else %}{{ order_stats.delivered }} delivered{% endif %}</span>
+                </a>
+                <a href="{% url 'profile' %}?section=orders" class="dk-stat-cell">
+                    <span class="dk-stat-label">Total spent</span>
+                    <strong class="dk-stat-value mono">₹{{ order_stats.total_spent|floatformat:0 }}</strong>
+                    <span class="dk-stat-meta">Excluding cancelled</span>
+                </a>
+                <a href="{% url 'profile' %}?section=wishlist" class="dk-stat-cell">
+                    <span class="dk-stat-label">Saved wishlist</span>
+                    <strong class="dk-stat-value mono">{{ wishlist_total }}</strong>
+                    <span class="dk-stat-meta">Price-drop alerts on</span>
+                </a>
+                <a href="{% url 'profile' %}?section=addresses" class="dk-stat-cell">
+                    <span class="dk-stat-label">Addresses</span>
+                    <strong class="dk-stat-value mono">{{ saved_addresses|length }}</strong>
+                    <span class="dk-stat-meta">{% if default_address %}Default: {{ default_address.label }}{% else %}None saved{% endif %}</span>
+                </a>
+            </div>
+
+            <div class="dk-overview-grid">
+                <!-- Recent Orders Summary -->
+                <section class="dk-account-card">
+                    <div class="dk-card-header">
+                        <h2 class="dk-card-title">Recent orders</h2>
+                        <a href="{% url 'profile' %}?section=orders" class="dk-text-link">View all</a>
+                    </div>
+                    <div class="dk-card-body">
+                        {% if recent_orders %}
+                        <div class="dk-compact-list">
+                            {% for order in recent_orders %}
+                            <div class="dk-compact-order-row">
+                                <div style="min-width: 0;">
+                                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                        <strong class="mono" style="font-size: 13.5px;">Order #{{ order.id }}</strong>
+                                        <span class="dk-badge dk-badge-{{ order.status|lower }}">{{ order.status }}</span>
+                                    </div>
+                                    <div style="font-size: 13px; color: var(--ink-secondary); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                        {% for item in order.items.all %}{{ item.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                                    </div>
+                                    <div style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">{{ order.created_at|date:"d M Y" }}</div>
+                                </div>
+                                <div class="mono" style="font-weight: 600; font-size: 14px; white-space: nowrap;">₹{{ order.total_amount }}</div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="dk-quiet-empty">
+                            <p>You have not placed any orders yet.</p>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <a href="{% url 'home' %}" class="dk-btn dk-btn-primary dk-btn-sm">Start shopping</a>
+                                {% if cart_item_count > 0 %}
+                                    <a href="{% url 'cart_detail' %}" class="dk-btn dk-btn-secondary dk-btn-sm">View cart ({{ cart_item_count }})</a>
                                 {% endif %}
                             </div>
-                            <p style="margin: 0; font-size: 14px; color: var(--ink-secondary); line-height: 1.6;">
-                                {{ profile.shipping_address }}<br>
-                                {{ profile.city }}{% if profile.state %}, {{ profile.state }}{% endif %}{% if profile.zip_code %} &mdash; <strong class="mono">{{ profile.zip_code }}</strong>{% endif %}
-                            </p>
                         </div>
-                    {% else %}
-                        <p style="margin: 0 0 14px; font-size: 14px; color: var(--ink-muted);">
-                            No default delivery address saved yet. Add one below for 1-click checkout.
-                        </p>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <!-- Default Address & Location Summary -->
+                <section class="dk-account-card">
+                    <div class="dk-card-header">
+                        <h2 class="dk-card-title">Delivery address</h2>
+                        <a href="{% url 'profile' %}?section=addresses" class="dk-text-link">Manage</a>
+                    </div>
+                    <div class="dk-card-body">
+                        {% if default_address %}
+                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                                <span class="dk-tag-neutral">{{ default_address.label }}</span>
+                                <span class="dk-tag-muted">Default</span>
+                            </div>
+                            <div style="font-size: 14px; font-weight: 600; color: var(--ink-primary); margin-bottom: 4px;">
+                                {{ default_address.full_name }}
+                                <span class="mono" style="font-weight: 500; font-size: 13px; color: var(--ink-muted); margin-left: 6px;">{{ default_address.phone_number }}</span>
+                            </div>
+                            <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary); line-height: 1.55;">
+                                {{ default_address.shipping_address }}<br>
+                                {{ default_address.city }}{% if default_address.state %}, {{ default_address.state }}{% endif %} &mdash; <span class="mono">{{ default_address.zip_code }}</span>
+                            </p>
+                        {% elif profile.location_summary %}
+                            <div style="font-size: 14px; font-weight: 600; color: var(--ink-primary); margin-bottom: 4px;">
+                                {{ profile.location_summary }}
+                            </div>
+                            <p style="margin: 0 0 12px; font-size: 13px; color: var(--ink-muted);">
+                                {{ delivery_estimate|default:"Delivery zone saved. Add your street details for faster checkout." }}
+                            </p>
+                            <a href="{% url 'profile' %}?section=addresses&add_address=1" class="dk-btn dk-btn-secondary dk-btn-sm">Complete address</a>
+                        {% else %}
+                            <div class="dk-quiet-empty">
+                                <p>No delivery address saved yet.</p>
+                                <a href="{% url 'profile' %}?section=addresses" class="dk-btn dk-btn-secondary dk-btn-sm">Add address or detect location</a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </section>
+            </div>
+
+            {% elif active_section == 'addresses' %}
+            <!-- ================= ADDRESSES & INTEGRATED LOCATION SECTION ================= -->
+            <div class="dk-stage-head">
+                <div>
+                    <h1 class="dk-stage-title">Addresses</h1>
+                    <p class="dk-stage-sub">Manage saved delivery addresses and current location for checkout</p>
+                </div>
+                <button
+                    type="button"
+                    id="dkToggleAddressFormBtn"
+                    class="dk-btn dk-btn-primary dk-btn-sm"
+                    aria-expanded="{% if show_address_editor or not saved_addresses %}true{% else %}false{% endif %}"
+                >
+                    Add address
+                </button>
+            </div>
+
+            <section
+                id="saved-address"
+                class="dk-account-card"
+                data-location-studio
+                data-reverse-url="{% url 'reverse_geocode_api' %}"
+                data-pincode-url-template="{% url 'pincode_lookup_api' '000000' %}"
+                data-save-location-url="{% url 'save_current_location' %}"
+                data-initial-city="{{ profile.city|default:'' }}"
+                data-initial-state="{{ profile.state|default:'' }}"
+                data-initial-pincode="{{ profile.zip_code|default:'' }}"
+                data-initial-lat="{% if profile.latitude %}{{ profile.latitude }}{% endif %}"
+                data-initial-lon="{% if profile.longitude %}{{ profile.longitude }}{% endif %}"
+            >
+                <!-- Integrated Compact Current Location Toolbar (inside Addresses, NOT standalone) -->
+                <div class="dk-loc-inline-bar">
+                    <div class="dk-loc-inline-main">
+                        <div class="dk-loc-inline-left">
+                            <svg class="dk-icon dk-icon-sm" style="color: var(--ink-secondary); flex-shrink: 0; margin-top: 2px;" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                                <circle cx="12" cy="10" r="3"/>
+                            </svg>
+                            <div style="min-width: 0;">
+                                <div class="dk-loc-inline-title">
+                                    <span style="color: var(--ink-muted); font-weight: 500;">Current location:</span>
+                                    <strong id="dkCurrentLocDisplay">
+                                        {% if profile.location_summary %}{{ profile.location_summary }}{% else %}Not set{% endif %}
+                                    </strong>
+                                    <span id="dkLocStatusBadge" class="dk-tag-muted" {% if not profile.has_coordinates %}hidden{% endif %}>GPS</span>
+                                </div>
+                                <div id="dkCurrentLocSub" class="dk-loc-inline-meta">
+                                    {% if delivery_estimate %}
+                                        {{ delivery_estimate }}
+                                    {% else %}
+                                        Detect GPS or enter a 6-digit pincode to check delivery speed
+                                    {% endif %}
+                                </div>
+                                <span id="dkCurrentLocCoords" class="mono" style="font-size: 11px; color: var(--ink-muted);" {% if not profile.has_coordinates %}hidden{% endif %}>
+                                    {% if profile.has_coordinates %}{{ profile.latitude }}, {{ profile.longitude }}{% endif %}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="dk-loc-inline-controls">
+                            <button type="button" id="dkDetectGpsBtn" class="dk-btn dk-btn-secondary dk-btn-sm">
+                                <svg class="dk-icon dk-icon-xs" viewBox="0 0 24 24" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+                                    <circle cx="12" cy="12" r="7"/>
+                                </svg>
+                                <span data-gps-label>Use current location</span>
+                            </button>
+                            <button
+                                type="button"
+                                id="dkToggleMapBtn"
+                                class="dk-btn dk-btn-ghost dk-btn-sm"
+                                aria-expanded="false"
+                                {% if not profile.has_coordinates %}hidden{% endif %}
+                            >
+                                Show map
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="dk-loc-inline-pincode">
+                        <label for="dkQuickPincodeInput" class="dk-sr-only">6-digit pincode</label>
+                        <input
+                            id="dkQuickPincodeInput"
+                            type="text"
+                            inputmode="numeric"
+                            maxlength="6"
+                            autocomplete="postal-code"
+                            value="{{ profile.zip_code|default:'' }}"
+                            class="dk-input dk-input-compact mono"
+                            placeholder="Enter 6-digit pincode"
+                        >
+                        <button type="button" id="dkQuickPincodeBtn" class="dk-btn dk-btn-secondary dk-btn-sm">Check pincode</button>
+                        <button type="button" id="dkFillAddressFromLocBtn" class="dk-btn dk-btn-ghost dk-btn-sm" {% if not profile.location_summary %}hidden{% endif %}>
+                            Fill form
+                        </button>
+                        <span id="dkQuickPincodeResult" class="dk-pincode-inline-msg" {% if not profile.zip_code %}hidden{% endif %}>
+                            {% if profile.zip_code %}Deliverable to {{ profile.city|default:profile.zip_code }} ({{ profile.zip_code }}){% endif %}
+                        </span>
+                    </div>
+
+                    <div id="dkLocationFeedback" class="dk-loc-feedback" role="status" aria-live="polite" hidden></div>
+
+                    <!-- Collapsible Map Preview (opens on demand when user clicks Show map) -->
+                    <div id="dkLocationMapWrap" class="dk-location-map-wrap" hidden>
+                        <div class="dk-location-map-bar">
+                            <span style="font-size: 12px; font-weight: 600; color: var(--ink-secondary);">Delivery pin preview</span>
+                            <div style="display: inline-flex; align-items: center; gap: 10px;">
+                                <div class="dk-map-zoom-group" role="group" aria-label="Map zoom controls">
+                                    <button type="button" id="dkMapZoomOut" class="dk-map-zoom-btn" aria-label="Zoom out">&minus;</button>
+                                    <button type="button" id="dkMapZoomIn" class="dk-map-zoom-btn" aria-label="Zoom in">+</button>
+                                </div>
+                                <a id="dkLocationMapExternal" href="{{ map_open_url|default:'#' }}" target="_blank" rel="noopener noreferrer" class="dk-text-link" style="font-size: 12px;">
+                                    Open in Maps &nearr;
+                                </a>
+                            </div>
+                        </div>
+                        <div id="dkLocationMapCanvas" class="dk-location-map-canvas" role="img" aria-label="Street map centered on delivery pin">
+                            <div id="dkLocationMapTiles" class="dk-location-map-tiles"></div>
+                            <div class="dk-location-map-pin" aria-hidden="true">
+                                <span class="dk-location-map-pin-dot"></span>
+                            </div>
+                            <span class="dk-location-map-attr">&copy; OpenStreetMap &middot; CARTO</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Saved Addresses List & Editor -->
+                <div class="dk-card-body">
+                    {% if saved_addresses %}
+                    <div class="dk-addr-grid">
+                        {% for addr in saved_addresses %}
+                        <article class="dk-addr-card {% if addr.is_default %}is-default{% endif %}">
+                            <div class="dk-addr-card-top">
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <span class="dk-tag-neutral">{{ addr.label }}</span>
+                                    {% if addr.is_default %}<span class="dk-tag-dark">Default</span>{% endif %}
+                                </div>
+                                {% if addr.has_coordinates %}
+                                    <span class="dk-tag-muted">GPS saved</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="dk-addr-recipient">
+                                <strong>{{ addr.full_name }}</strong>
+                                <span class="mono">{{ addr.phone_number }}</span>
+                            </div>
+
+                            <p class="dk-addr-lines">
+                                {{ addr.shipping_address }}<br>
+                                {{ addr.city }}{% if addr.state %}, {{ addr.state }}{% endif %} &mdash; <span class="mono">{{ addr.zip_code }}</span>
+                            </p>
+                            {% if addr.alternate_phone %}
+                                <div style="font-size: 12px; color: var(--ink-muted); margin-top: 4px;">
+                                    Alternate: <span class="mono">{{ addr.alternate_phone }}</span>
+                                </div>
+                            {% endif %}
+
+                            <div class="dk-addr-actions">
+                                {% if not addr.is_default %}
+                                <form method="POST" action="{% url 'set_default_address' addr.id %}" style="margin: 0;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="dk-inline-action">Set default</button>
+                                </form>
+                                <span class="dk-action-sep" aria-hidden="true">&middot;</span>
+                                {% endif %}
+                                <a href="{% url 'profile' %}?section=addresses&edit_address={{ addr.id }}" class="dk-inline-action">Edit</a>
+                                <span class="dk-action-sep" aria-hidden="true">&middot;</span>
+                                <form method="POST" action="{% url 'delete_profile_address' addr.id %}" style="margin: 0;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="dk-inline-action is-danger">Delete</button>
+                                </form>
+                            </div>
+                        </article>
+                        {% endfor %}
+                    </div>
                     {% endif %}
 
-                    <details class="fk-address-editor" {% if show_address_editor or not profile.has_saved_address %}open{% endif %}>
-                        <summary class="fk-address-toggle">
-                            {% if profile.has_saved_address %}Edit Saved Address{% else %}Add Delivery Address{% endif %}
-                        </summary>
+                    <div
+                        id="dkAddressFormWrap"
+                        class="dk-addr-form-shell"
+                        {% if not show_address_editor and saved_addresses %}hidden{% endif %}
+                    >
+                        <div class="dk-addr-form-head">
+                            <div>
+                                <h2 class="dk-card-title">
+                                    {% if editing_address %}Edit {{ editing_address.label }} address{% else %}Add delivery address{% endif %}
+                                </h2>
+                                <p style="margin: 2px 0 0; font-size: 12.5px; color: var(--ink-muted);">
+                                    Entering a 6-digit pincode fills City and State automatically
+                                </p>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <button type="button" class="dk-btn dk-btn-secondary dk-btn-sm" data-trigger-gps-fill>
+                                    Use current location
+                                </button>
+                                {% if editing_address %}
+                                    <a href="{% url 'profile' %}?section=addresses" class="dk-btn dk-btn-ghost dk-btn-sm">Cancel</a>
+                                {% endif %}
+                            </div>
+                        </div>
 
-                        <form method="POST" action="{% url 'update_profile_address' %}" style="margin-top: 16px;" novalidate>
+                        <form method="POST" action="{% url 'update_profile_address' %}" id="dkProfileAddressForm" style="margin-top: 16px;" novalidate>
                             {% csrf_token %}
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px;">
+                            <input type="hidden" name="return_section" value="addresses">
+                            {% if editing_address %}
+                                <input type="hidden" name="address_id" value="{{ editing_address.id }}">
+                            {% elif saved_addresses %}
+                                <input type="hidden" name="address_mode" value="new">
+                            {% endif %}
+                            {{ address_form.latitude }}
+                            {{ address_form.longitude }}
+
+                            <fieldset class="dk-addr-type-fieldset">
+                                <legend class="dk-label" style="margin-bottom: 8px;">Address type</legend>
+                                <div class="dk-addr-type-group">
+                                    {% for value, label_text in address_form.fields.label.choices %}
+                                        <label class="dk-addr-radio-pill">
+                                            <input
+                                                type="radio"
+                                                name="label"
+                                                value="{{ value }}"
+                                                {% if address_form.label.value == value or not address_form.label.value and value == 'Home' %}checked{% endif %}
+                                            >
+                                            <span>{{ label_text }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
+
+                            <div class="dk-addr-form-row-3">
                                 <div class="dk-field">
-                                    <label for="{{ address_form.full_name.id_for_label }}" class="dk-label">Full Name</label>
+                                    <label for="{{ address_form.full_name.id_for_label }}" class="dk-label">Full name</label>
                                     {{ address_form.full_name }}
                                     {% for err in address_form.full_name.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
                                 </div>
                                 <div class="dk-field">
-                                    <label for="{{ address_form.phone_number.id_for_label }}" class="dk-label">10-Digit Mobile Number</label>
+                                    <label for="{{ address_form.phone_number.id_for_label }}" class="dk-label">Mobile number</label>
                                     {{ address_form.phone_number }}
                                     {% for err in address_form.phone_number.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                                </div>
+                                <div class="dk-field">
+                                    <label for="{{ address_form.alternate_phone.id_for_label }}" class="dk-label">Alternate phone (optional)</label>
+                                    {{ address_form.alternate_phone }}
+                                    {% for err in address_form.alternate_phone.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
                                 </div>
                             </div>
 
                             <div class="dk-field">
-                                <label for="{{ address_form.shipping_address.id_for_label }}" class="dk-label">Street / Area / Landmark</label>
+                                <label for="{{ address_form.shipping_address.id_for_label }}" class="dk-label">Street address, house no., and landmark</label>
                                 {{ address_form.shipping_address }}
                                 {% for err in address_form.shipping_address.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
                             </div>
 
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px;">
+                            <div class="dk-addr-form-row-3">
+                                <div class="dk-field">
+                                    <label for="{{ address_form.zip_code.id_for_label }}" class="dk-label">
+                                        Pincode
+                                        <span id="dkAddrPincodeStatus" class="dk-inline-status"></span>
+                                    </label>
+                                    {{ address_form.zip_code }}
+                                    {% for err in address_form.zip_code.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                                </div>
                                 <div class="dk-field">
                                     <label for="{{ address_form.city.id_for_label }}" class="dk-label">City / District</label>
                                     {{ address_form.city }}
@@ -105,141 +525,320 @@
                                     {{ address_form.state }}
                                     {% for err in address_form.state.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
                                 </div>
-                                <div class="dk-field">
-                                    <label for="{{ address_form.zip_code.id_for_label }}" class="dk-label">Pincode</label>
-                                    {{ address_form.zip_code }}
-                                    {% for err in address_form.zip_code.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
-                                </div>
                             </div>
 
-                            <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm">Save Delivery Address</button>
+                            <div class="dk-form-footer-row">
+                                <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-secondary); cursor: pointer;">
+                                    {{ address_form.is_default }}
+                                    <span>Use as default delivery address</span>
+                                </label>
+                                <button type="submit" class="dk-btn dk-btn-primary">
+                                    {% if editing_address %}Save changes{% else %}Save delivery address{% endif %}
+                                </button>
+                            </div>
                         </form>
-                    </details>
-                </div>
-            </div>
-
-            <div id="my-orders" class="fk-white-card">
-                <div class="fk-band-head">
-                    <h1 class="fk-band-title" style="font-size: 18px;">My Orders ({{ orders|length }})</h1>
-                </div>
-            </div>
-
-            {% for order in orders %}
-            <article class="fk-white-card">
-                <div style="padding: 14px 20px; background: #fafbfd; border-bottom: 1px solid var(--hairline); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px;">
-                        <span class="mono" style="font-weight: 700;">Order #{{ order.id }}</span>
-                        <span style="color: var(--ink-muted);">{{ order.created_at|date:"d M Y, h:i A" }}</span>
-                    </div>
-
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <span class="dk-badge dk-badge-{{ order.status|lower }}">
-                            <span class="dk-badge-dot"></span>
-                            {{ order.status }}
-                        </span>
-                        {% if order.status == 'Pending' %}
-                            <form method="POST" action="{% url 'cancel_my_order' order.id %}" style="margin: 0;">
-                                {% csrf_token %}
-                                <button type="submit" class="dk-btn dk-btn-danger dk-btn-sm">Cancel Order</button>
-                            </form>
-                        {% endif %}
                     </div>
                 </div>
+            </section>
 
-                {% if order.status != 'Cancelled' %}
-                <div class="dk-stepper" aria-label="Order progress">
-                    <div class="dk-step is-done">
-                        <span class="dk-step-dot">1</span>
-                        <span>Ordered</span>
-                    </div>
-                    <div class="dk-step {% if order.status == 'Packed' or order.status == 'Shipped' or order.status == 'Delivered' %}is-done{% endif %}">
-                        <span class="dk-step-dot">2</span>
-                        <span>Packed</span>
-                    </div>
-                    <div class="dk-step {% if order.status == 'Shipped' or order.status == 'Delivered' %}is-done{% endif %}">
-                        <span class="dk-step-dot">3</span>
-                        <span>Shipped</span>
-                    </div>
-                    <div class="dk-step {% if order.status == 'Delivered' %}is-done{% endif %}">
-                        <span class="dk-step-dot">4</span>
-                        <span>Delivered</span>
-                    </div>
+            <datalist id="dkIndianStatesList">
+                {% for st in indian_states %}
+                    <option value="{{ st }}"></option>
+                {% endfor %}
+            </datalist>
+
+            {% elif active_section == 'orders' %}
+            <!-- ================= ORDERS SECTION ================= -->
+            <div class="dk-stage-head">
+                <div>
+                    <h1 class="dk-stage-title">My orders</h1>
+                    <p class="dk-stage-sub">Track shipments, cancel pending orders, and review delivered items</p>
+                </div>
+                {% if orders %}
+                <div class="dk-order-filter-pills" role="group" aria-label="Filter orders by status">
+                    <button type="button" class="dk-filter-pill is-active" data-order-filter="all" aria-pressed="true">All ({{ order_stats.total }})</button>
+                    <button type="button" class="dk-filter-pill" data-order-filter="active" aria-pressed="false">Active ({{ order_stats.active }})</button>
+                    <button type="button" class="dk-filter-pill" data-order-filter="delivered" aria-pressed="false">Delivered ({{ order_stats.delivered }})</button>
+                    <button type="button" class="dk-filter-pill" data-order-filter="cancelled" aria-pressed="false">Cancelled ({{ order_stats.cancelled }})</button>
                 </div>
                 {% endif %}
+            </div>
 
-                <div style="padding: 12px 20px;">
-                    {% for item in order.items.all %}
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; {% if not forloop.first %}border-top: 1px solid var(--hairline);{% endif %} flex-wrap: wrap;">
-                        <div style="display: flex; align-items: center; gap: 14px;">
-                            {% if item.product %}
-                                <a href="{% url 'product_detail' item.product.id %}" style="width: 60px; height: 60px; border: 1px solid var(--hairline); border-radius: 4px; padding: 5px; display: flex; align-items: center; justify-content: center;">
-                                    {% if item.product.image %}
-                                        <img src="{{ item.product.image.url }}" alt="{{ item.display_name }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
-                                    {% endif %}
-                                </a>
-                            {% else %}
-                                <div style="width: 60px; height: 60px; border-radius: 4px; background: #f1f2f4; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--ink-muted);">
-                                    Archived
-                                </div>
-                            {% endif %}
-
-                            <div>
-                                {% if item.product %}
-                                    <a href="{% url 'product_detail' item.product.id %}" style="font-weight: 600; font-size: 14px;">{{ item.display_name }}</a>
-                                {% else %}
-                                    <span style="font-weight: 600; font-size: 14px; color: var(--ink-muted);">{{ item.display_name }} (No longer listed)</span>
-                                {% endif %}
-                                <div class="mono" style="font-size: 12px; color: var(--ink-muted); margin-top: 3px;">
-                                    Qty {{ item.quantity }} &times; ₹{{ item.price }}
-                                </div>
-                            </div>
+            {% if orders %}
+            <div style="display: flex; flex-direction: column; gap: 14px;">
+                {% for order in orders %}
+                <article
+                    class="dk-account-card dk-order-card"
+                    data-order-card
+                    data-order-bucket="{% if order.status == 'Delivered' %}delivered{% elif order.status == 'Cancelled' %}cancelled{% else %}active{% endif %}"
+                >
+                    <div class="dk-order-card-head">
+                        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px;">
+                            <span class="mono" style="font-weight: 600;">Order #{{ order.id }}</span>
+                            <span style="color: var(--ink-muted);">{{ order.created_at|date:"d M Y, h:i A" }}</span>
                         </div>
-
-                        <div style="display: flex; align-items: center; gap: 14px;">
-                            <span class="mono" style="font-size: 15px; font-weight: 700;">₹{{ item.subtotal }}</span>
-                            {% if order.status == 'Delivered' and item.product %}
-                                <button
-                                    type="button"
-                                    class="dk-btn dk-btn-primary dk-btn-sm"
-                                    data-open-review-product="{{ item.product.id }}"
-                                    data-product-name="{{ item.display_name }}"
-                                >
-                                    &#9733; Rate &amp; Review
-                                </button>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span class="dk-badge dk-badge-{{ order.status|lower }}">
+                                <span class="dk-badge-dot"></span>
+                                {{ order.status }}
+                            </span>
+                            {% if order.status == 'Pending' %}
+                                <form method="POST" action="{% url 'cancel_my_order' order.id %}" style="margin: 0;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="dk-btn dk-btn-danger dk-btn-sm">Cancel order</button>
+                                </form>
                             {% endif %}
                         </div>
                     </div>
-                    {% endfor %}
-                </div>
 
-                <div style="padding: 12px 20px; border-top: 1px solid var(--hairline); background: #fafbfd; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px;">
-                    <span style="color: var(--ink-secondary);">
-                        <strong>Deliver to:</strong> {{ order.full_name }}, {{ order.shipping_address }}, {{ order.city }} &mdash; {{ order.pincode }}
-                    </span>
-                    <span class="mono" style="font-weight: 700; font-size: 15px;">Total ₹{{ order.total_amount }}</span>
+                    {% if order.status != 'Cancelled' %}
+                    <div class="dk-stepper" aria-label="Order progress">
+                        <div class="dk-step is-done"><span class="dk-step-dot">1</span><span>Ordered</span></div>
+                        <div class="dk-step {% if order.status == 'Packed' or order.status == 'Shipped' or order.status == 'Delivered' %}is-done{% endif %}"><span class="dk-step-dot">2</span><span>Packed</span></div>
+                        <div class="dk-step {% if order.status == 'Shipped' or order.status == 'Delivered' %}is-done{% endif %}"><span class="dk-step-dot">3</span><span>Shipped</span></div>
+                        <div class="dk-step {% if order.status == 'Delivered' %}is-done{% endif %}"><span class="dk-step-dot">4</span><span>Delivered</span></div>
+                    </div>
+                    {% endif %}
+
+                    <div style="padding: 8px 20px;">
+                        {% for item in order.items.all %}
+                        <div class="dk-order-item-row">
+                            <div style="display: flex; align-items: center; gap: 14px; min-width: 0;">
+                                {% if item.product %}
+                                    <a href="{% url 'product_detail' item.product.id %}" class="dk-order-thumb">
+                                        {% if item.product.image %}
+                                            <img src="{{ item.product.image.url }}" alt="{{ item.display_name }}">
+                                        {% endif %}
+                                    </a>
+                                {% else %}
+                                    <div class="dk-order-thumb is-archived">Archived</div>
+                                {% endif %}
+                                <div style="min-width: 0;">
+                                    {% if item.product %}
+                                        <a href="{% url 'product_detail' item.product.id %}" style="font-weight: 600; font-size: 14px; display: block;">{{ item.display_name }}</a>
+                                    {% else %}
+                                        <span style="font-weight: 600; font-size: 14px; color: var(--ink-muted);">{{ item.display_name }}</span>
+                                    {% endif %}
+                                    <div class="mono" style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">Qty {{ item.quantity }} &times; ₹{{ item.price }}</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <span class="mono" style="font-size: 14px; font-weight: 600;">₹{{ item.subtotal }}</span>
+                                {% if order.status == 'Delivered' and item.product %}
+                                    <button
+                                        type="button"
+                                        class="dk-btn dk-btn-secondary dk-btn-sm"
+                                        data-open-review-product="{{ item.product.id }}"
+                                        data-product-name="{{ item.display_name }}"
+                                    >
+                                        Write review
+                                    </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="dk-order-card-foot">
+                        <span style="color: var(--ink-secondary);">
+                            Deliver to: {{ order.full_name }}, {{ order.shipping_address }}, {{ order.city }} &mdash; <span class="mono">{{ order.pincode }}</span>
+                        </span>
+                        <span style="display: inline-flex; align-items: center; gap: 10px;">
+                            {% if order.coupon_code and order.discount_amount > 0 %}
+                                <span class="dk-tag-muted mono">{{ order.coupon_code }} &minus;₹{{ order.discount_amount }}</span>
+                            {% endif %}
+                            <span class="mono" style="font-weight: 600; font-size: 15px;">₹{{ order.total_amount }}</span>
+                        </span>
+                    </div>
+                </article>
+                {% endfor %}
+                <div id="dkOrderFilterEmpty" class="dk-account-card dk-quiet-empty" style="padding: 32px;" hidden>
+                    <p style="margin: 0;">No orders match this status filter.</p>
                 </div>
-            </article>
-            {% empty %}
-            <div class="fk-white-card" style="text-align: center; padding: 56px 24px;">
-                <p style="font-size: 18px; font-weight: 700; margin: 0 0 8px;">You haven't placed any orders yet</p>
-                <p style="font-size: 14px; color: var(--ink-muted); margin: 0 0 20px;">Start shopping and track all deliveries right here.</p>
-                <a href="{% url 'home' %}" class="dk-btn dk-btn-primary">Start Shopping</a>
             </div>
-            {% endfor %}
-        </section>
+            {% else %}
+            <div class="dk-account-card dk-quiet-empty" style="padding: 48px 24px; text-align: center;">
+                <p style="font-size: 16px; font-weight: 600; color: var(--ink-primary); margin: 0 0 6px;">No orders yet</p>
+                <p style="margin: 0 0 18px;">When you place an order, tracking and delivery details appear here.</p>
+                <div style="display: inline-flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
+                    <a href="{% url 'home' %}" class="dk-btn dk-btn-primary dk-btn-sm">Browse products</a>
+                    {% if cart_item_count > 0 %}
+                        <a href="{% url 'cart_detail' %}" class="dk-btn dk-btn-secondary dk-btn-sm">Go to cart ({{ cart_item_count }})</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% elif active_section == 'wishlist' %}
+            <!-- ================= WISHLIST SECTION ================= -->
+            <div class="dk-stage-head">
+                <div>
+                    <h1 class="dk-stage-title">Saved wishlist</h1>
+                    <p class="dk-stage-sub">Email price-drop alerts are sent automatically when saved items go on sale</p>
+                </div>
+                <a href="{% url 'wishlist_detail' %}" class="dk-btn dk-btn-secondary dk-btn-sm">Open full view</a>
+            </div>
+
+            <div class="dk-account-card">
+                <div class="dk-card-body">
+                    {% if wishlist_items %}
+                    <div class="dk-mini-wish-grid">
+                        {% for w in wishlist_items %}
+                        <div class="dk-mini-wish-card">
+                            <a href="{% url 'product_detail' w.product.id %}" class="dk-mini-wish-thumb">
+                                {% if w.product.image %}
+                                    <img src="{{ w.product.image.url }}" alt="{{ w.product.name }}">
+                                {% endif %}
+                            </a>
+                            <div style="min-width: 0; flex: 1;">
+                                <div style="font-size: 11.5px; color: var(--ink-muted);">{{ w.product.category.name }}</div>
+                                <a href="{% url 'product_detail' w.product.id %}" style="display: block; font-size: 14px; font-weight: 600; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ w.product.name }}</a>
+                                <div class="mono" style="font-size: 14px; font-weight: 600; margin: 4px 0 10px;">₹{{ w.product.effective_price }}</div>
+                                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                    <form method="POST" action="{% url 'move_wishlist_to_cart' w.product.id %}" style="margin: 0;">
+                                        {% csrf_token %}
+                                        <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm" style="min-height: 32px;">Move to cart</button>
+                                    </form>
+                                    <form method="POST" action="{% url 'toggle_wishlist' w.product.id %}" style="margin: 0;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{% url 'profile' %}?section=wishlist">
+                                        <button type="submit" class="dk-inline-action is-danger">Remove</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="dk-quiet-empty" style="padding: 28px 8px; text-align: center;">
+                        <p style="margin: 0 0 14px;">Your wishlist is empty. Save products while browsing to track price drops.</p>
+                        <a href="{% url 'home' %}" class="dk-btn dk-btn-primary dk-btn-sm">Explore catalog</a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% elif active_section == 'reviews' %}
+            <!-- ================= REVIEWS SECTION ================= -->
+            <div class="dk-stage-head">
+                <div>
+                    <h1 class="dk-stage-title">My reviews</h1>
+                    <p class="dk-stage-sub">Verified ratings and feedback on your delivered purchases</p>
+                </div>
+            </div>
+
+            <div class="dk-account-card">
+                <div class="dk-card-body">
+                    {% if user_reviews %}
+                    <div class="dk-compact-list">
+                        {% for rev in user_reviews %}
+                        <div class="dk-my-review-item">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px;">
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    <span class="fk-rating-pill">{{ rev.stars }} &#9733;</span>
+                                    <a href="{% url 'product_detail' rev.product.id %}" style="font-size: 14px; font-weight: 600;">{{ rev.product.name }}</a>
+                                </div>
+                                <span style="font-size: 12px; color: var(--ink-muted);">{{ rev.created_at|date:"d M Y" }}</span>
+                            </div>
+                            <p style="margin: 0; font-size: 13.5px; color: var(--ink-secondary); line-height: 1.55;">{{ rev.review_text }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="dk-quiet-empty" style="padding: 28px 8px; text-align: center;">
+                        <p style="margin: 0;">You have not written any product reviews yet. Reviews unlock after an order is delivered.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% elif active_section == 'security' %}
+            <!-- ================= ACCOUNT & SECURITY SECTION ================= -->
+            <div class="dk-stage-head">
+                <div>
+                    <h1 class="dk-stage-title">Account &amp; security</h1>
+                    <p class="dk-stage-sub">Manage your contact details and account password</p>
+                </div>
+            </div>
+
+            <div class="dk-security-grid">
+                <section class="dk-account-card">
+                    <div class="dk-card-header">
+                        <h2 class="dk-card-title">Personal details</h2>
+                    </div>
+                    <div class="dk-card-body">
+                        <div class="dk-readonly-meta">
+                            <div>
+                                <span>Username</span>
+                                <strong class="mono">@{{ user.username }}</strong>
+                            </div>
+                            <div>
+                                <span>Email address</span>
+                                <strong>{{ user.email|default:"Not set" }}</strong>
+                            </div>
+                        </div>
+                        <form method="POST" action="{% url 'update_profile_account' %}" novalidate>
+                            {% csrf_token %}
+                            <div class="dk-field">
+                                <label for="{{ account_form.full_name.id_for_label }}" class="dk-label">Full name</label>
+                                {{ account_form.full_name }}
+                                {% for err in account_form.full_name.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                            </div>
+                            <div class="dk-field">
+                                <label for="{{ account_form.phone_number.id_for_label }}" class="dk-label">Mobile number</label>
+                                {{ account_form.phone_number }}
+                                {% for err in account_form.phone_number.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                            </div>
+                            <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm">Save details</button>
+                        </form>
+                    </div>
+                </section>
+
+                <section class="dk-account-card">
+                    <div class="dk-card-header">
+                        <h2 class="dk-card-title">Change password</h2>
+                    </div>
+                    <div class="dk-card-body">
+                        <form method="POST" action="{% url 'change_profile_password' %}" novalidate>
+                            {% csrf_token %}
+                            {% if password_form.non_field_errors %}
+                                <div class="dk-alert dk-alert-danger" style="margin-bottom: 12px;">{{ password_form.non_field_errors }}</div>
+                            {% endif %}
+                            <div class="dk-field">
+                                <label for="{{ password_form.old_password.id_for_label }}" class="dk-label">{{ password_form.old_password.label }}</label>
+                                {{ password_form.old_password }}
+                                {% for err in password_form.old_password.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                            </div>
+                            <div class="dk-field">
+                                <label for="{{ password_form.new_password1.id_for_label }}" class="dk-label">{{ password_form.new_password1.label }}</label>
+                                {{ password_form.new_password1 }}
+                                {% for err in password_form.new_password1.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                            </div>
+                            <div class="dk-field">
+                                <label for="{{ password_form.new_password2.id_for_label }}" class="dk-label">{{ password_form.new_password2.label }}</label>
+                                {{ password_form.new_password2 }}
+                                {% for err in password_form.new_password2.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                            </div>
+                            <button type="submit" class="dk-btn dk-btn-secondary dk-btn-sm">Update password</button>
+                        </form>
+                    </div>
+                </section>
+            </div>
+            {% endif %}
+        </main>
     </div>
 </div>
 
 <!-- Native Review Modal Dialog -->
 <dialog id="dkReviewDialog" class="dk-modal" closedby="any" aria-labelledby="dkReviewDialogTitle">
     <div class="dk-modal-head">
-        <h2 id="dkReviewDialogTitle" style="font-size: 16px; font-weight: 700; margin: 0;">Rate &amp; Review Product</h2>
+        <h2 id="dkReviewDialogTitle" style="font-size: 16px; font-weight: 600; margin: 0;">Write a review</h2>
         <button type="button" id="dkReviewDialogClose" class="dk-btn dk-btn-ghost dk-btn-sm" aria-label="Close">Close</button>
     </div>
 
     <form id="dkReviewForm" action="" method="POST" enctype="multipart/form-data">
         {% csrf_token %}
-        <input type="hidden" name="next" value="{% url 'profile' %}">
+        <input type="hidden" name="next" value="{% url 'profile' %}?section=orders">
         <div class="dk-modal-body">
             <div class="dk-field">
                 <label for="modalReviewStars" class="dk-label">Rating</label>
@@ -251,21 +850,18 @@
                     <option value="1">1 &#9733; — Poor</option>
                 </select>
             </div>
-
             <div class="dk-field">
                 <label for="modalReviewText" class="dk-label">Review</label>
-                <textarea id="modalReviewText" name="review_text" rows="4" class="dk-input" required placeholder="Share your experience about quality, comfort, or delivery"></textarea>
+                <textarea id="modalReviewText" name="review_text" rows="4" class="dk-input" required placeholder="Share your experience with quality, fit, or delivery"></textarea>
             </div>
-
             <div class="dk-field" style="margin-bottom: 0;">
                 <label for="modalReviewImage" class="dk-label">Photo (optional, max 5 MB)</label>
                 <input id="modalReviewImage" type="file" name="review_image" accept="image/jpeg,image/png,image/webp">
             </div>
         </div>
-
         <div class="dk-modal-foot">
             <button type="button" class="dk-btn dk-btn-secondary dk-btn-sm" onclick="document.getElementById('dkReviewDialog').close()">Cancel</button>
-            <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm">Submit Review</button>
+            <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm">Submit review</button>
         </div>
     </form>
 </dialog>

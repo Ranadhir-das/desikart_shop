@@ -4,10 +4,13 @@
 {% block page_heading %}Orders &amp; Analytics{% endblock %}
 
 {% block extra_head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 {% endblock %}
 
 {% block topbar_actions %}
+<a href="{% url 'admin_analytics_reports' %}?year={{ selected_year }}" class="dk-btn dk-btn-secondary dk-btn-sm">
+    Full Reports
+</a>
 <a href="{% url 'admin_orders_export_csv' %}{% if status_filter or search_query %}?{% if status_filter %}status={{ status_filter|urlencode }}&{% endif %}{% if search_query %}q={{ search_query|urlencode }}{% endif %}{% endif %}" class="dk-btn dk-btn-secondary dk-btn-sm">
     Export CSV
 </a>
@@ -15,6 +18,34 @@
 {% endblock %}
 
 {% block admin_content %}
+<!-- Actionable Tasks & Store Health Strip -->
+{% if actionable_tasks %}
+<section class="dk-tasks-strip" aria-label="Actionable tasks">
+    <div class="dk-tasks-strip-head">
+        <span class="dk-tasks-strip-label">Needs Attention</span>
+        <div class="dk-tasks-pills">
+            {% for t in actionable_tasks %}
+                <a href="{{ t.url }}" class="dk-task-pill is-{{ t.severity }}">
+                    <span class="dk-sev-dot is-{{ t.severity }}" aria-hidden="true"></span>
+                    <span>{{ t.label }}</span>
+                    <span class="dk-task-pill-cta">{{ t.cta }} &rarr;</span>
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% if low_stock_only_count or oos_stock_count %}
+        <form method="POST" action="{% url 'admin_products_bulk_restock' %}" style="margin: 0; flex-shrink: 0;">
+            {% csrf_token %}
+            <input type="hidden" name="delta" value="10">
+            <input type="hidden" name="next" value="{% url 'admin_orders_dashboard' %}">
+            <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm">
+                Restock All Low Stock (+10)
+            </button>
+        </form>
+    {% endif %}
+</section>
+{% endif %}
+
 <!-- 4 Executive KPI Cards -->
 <section class="dk-kpi-grid" aria-label="Store metrics">
     <div class="dk-kpi-card">
@@ -25,7 +56,7 @@
             </span>
         </div>
         <span class="dk-kpi-value">₹{{ total_revenue }}</span>
-        <span class="dk-kpi-meta">Avg order value: <strong class="mono">₹{{ avg_order_value }}</strong></span>
+        <span class="dk-kpi-meta">AOV <strong class="mono">₹{{ avg_order_value }}</strong> &middot; {{ total_units_sold }} units sold</span>
     </div>
 
     <div class="dk-kpi-card">
@@ -36,119 +67,185 @@
             </span>
         </div>
         <span class="dk-kpi-value">{{ pending_orders }}</span>
-        <span class="dk-kpi-meta">Of {{ total_orders_count }} total orders</span>
+        <span class="dk-kpi-meta">{{ active_orders_count }} active of {{ total_orders_count }} total orders</span>
     </div>
 
     <div class="dk-kpi-card">
         <div class="dk-kpi-top">
-            <span class="dk-kpi-label">Delivered Orders</span>
+            <span class="dk-kpi-label">Fulfillment Rate</span>
             <span class="dk-kpi-icon is-green" aria-hidden="true">
                 <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
             </span>
         </div>
-        <span class="dk-kpi-value">{{ delivered_orders }}</span>
-        <span class="dk-kpi-meta">Eligible for verified buyer reviews</span>
+        <span class="dk-kpi-value">{{ fulfillment_rate_pct }}%</span>
+        <span class="dk-kpi-meta">{{ delivered_orders }} delivered &middot; {{ avg_store_rating }}&#9733; avg rating</span>
     </div>
 
     <div class="dk-kpi-card">
         <div class="dk-kpi-top">
-            <span class="dk-kpi-label">Catalog &amp; Alerts</span>
+            <span class="dk-kpi-label">Inventory Health</span>
             <span class="dk-kpi-icon" aria-hidden="true">
                 <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>
             </span>
         </div>
-        <span class="dk-kpi-value">{{ total_products_count }}</span>
-        <span class="dk-kpi-meta">{{ low_stock_products|length }} low-stock item{{ low_stock_products|length|pluralize }}</span>
+        <span class="dk-kpi-value">{{ healthy_stock_count }}<span style="font-size: 15px; color: var(--ink-muted); font-weight: 600;">/{{ total_products_count }}</span></span>
+        <span class="dk-kpi-meta">{{ low_stock_only_count }} low stock &middot; {{ oos_stock_count }} out of stock</span>
     </div>
 </section>
 
-<!-- Asymmetric Analytics: Primary Revenue Curve + Ranked Category Share & Low Stock -->
-<section class="dk-analytics-grid">
+<!-- Row 1 Visual Charts: Dual Revenue/Orders Trend + Order Pipeline Donut -->
+<section class="dk-charts-row-main">
     <div class="dk-admin-card">
-        <div class="dk-admin-card-head">
+        <div class="dk-admin-card-head" style="flex-wrap: wrap; gap: 10px;">
             <div>
-                <h2 class="dk-admin-card-title">Monthly Revenue ({{ selected_year }})</h2>
-                <span style="font-size: 12px; color: var(--ink-muted);">Net non-cancelled order totals by month</span>
+                <h2 class="dk-admin-card-title">Revenue &amp; Order Volume</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Interactive net sales (₹) and order count trend</span>
             </div>
-            <form method="GET" style="display: flex; align-items: center; gap: 8px; margin: 0;">
-                {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
-                {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
-                <label for="adminYearSelect" class="dk-sr-only">Revenue year</label>
-                <select id="adminYearSelect" name="year" class="dk-input" style="width: auto; min-height: 36px; padding: 4px 12px;" onchange="this.form.submit()">
-                    {% for yr in available_years %}
-                        <option value="{{ yr }}" {% if yr == selected_year %}selected{% endif %}>{{ yr }}</option>
-                    {% endfor %}
-                </select>
-            </form>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <div class="dk-seg-control" role="group" aria-label="Chart timeframe">
+                    <button type="button" class="dk-seg-btn is-active" data-rev-range="monthly">Monthly</button>
+                    <button type="button" class="dk-seg-btn" data-rev-range="daily30">30D</button>
+                    <button type="button" class="dk-seg-btn" data-rev-range="daily7">7D</button>
+                </div>
+                <form method="GET" style="margin: 0;">
+                    {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+                    {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+                    <label for="adminYearSelect" class="dk-sr-only">Revenue year</label>
+                    <select id="adminYearSelect" name="year" class="dk-input" style="width: auto; min-height: 34px; padding: 4px 10px; font-size: 12.5px;" onchange="this.form.submit()">
+                        {% for yr in available_years %}
+                            <option value="{{ yr }}" {% if yr == selected_year %}selected{% endif %}>{{ yr }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
         </div>
-        <div class="dk-chart-box">
+        <div class="dk-chart-box" style="height: 280px;">
             <canvas id="dkAdminRevenueChart"></canvas>
         </div>
     </div>
 
-    <div style="display: flex; flex-direction: column; gap: var(--sp-5);">
-        <div class="dk-admin-card">
-            <div class="dk-admin-card-head">
-                <h2 class="dk-admin-card-title">Revenue by Department</h2>
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Order Pipeline</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Click a status to filter orders</span>
             </div>
-            {% if category_breakdown %}
-                <div class="dk-rank-list">
-                    {% for row in category_breakdown %}
-                        <div class="dk-rank-row">
-                            <div class="dk-rank-head">
-                                <span style="font-weight: 600;">{{ row.name }}</span>
-                                <span class="mono" style="color: var(--ink-secondary);">₹{{ row.revenue|floatformat:0 }} &middot; {{ row.share_pct }}%</span>
-                            </div>
-                            <div class="dk-rank-bar-track">
-                                <div class="dk-rank-bar-fill" style="width: {{ row.share_pct }}%;"></div>
-                            </div>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <p style="font-size: 13px; color: var(--ink-muted); margin: 0;">No completed category sales recorded yet.</p>
-            {% endif %}
+            <span class="dk-badge dk-badge-neutral mono">{{ total_orders_count }} total</span>
         </div>
-
-        <div class="dk-admin-card">
-            <div class="dk-admin-card-head">
-                <h2 class="dk-admin-card-title">Low Stock Watch</h2>
-                <a href="{% url 'admin_products_list' %}?stock_filter=low" style="font-size: 12px; color: var(--dk-cobalt); font-weight: 700;">View all &rarr;</a>
-            </div>
-            {% if low_stock_products %}
-                <div style="display: flex; flex-direction: column; gap: 10px;">
-                    {% for p in low_stock_products %}
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px;">
-                            <a href="{% url 'admin_product_edit' p.id %}" style="color: var(--ink-primary); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                {{ p.name }}
-                            </a>
-                            <div style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                                <span class="dk-badge {% if p.stock == 0 %}dk-badge-danger{% else %}dk-badge-warning{% endif %} mono">
-                                    {{ p.stock }} left
-                                </span>
-                                <form method="POST" action="{% url 'admin_product_quick_restock' p.id %}" style="margin: 0;">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="delta" value="10">
-                                    <input type="hidden" name="next" value="{% url 'admin_orders_dashboard' %}">
-                                    <button type="submit" class="dk-inline-pill-btn" title="Add 10 units to stock">+10</button>
-                                </form>
-                            </div>
-                        </div>
-                    {% endfor %}
+        <div class="dk-donut-wrap">
+            <div class="dk-donut-canvas-box">
+                <canvas id="dkOrderStatusDonut"></canvas>
+                <div class="dk-donut-center" aria-hidden="true">
+                    <span class="dk-donut-center-val mono">{{ total_orders_count }}</span>
+                    <span class="dk-donut-center-lbl">Orders</span>
                 </div>
-            {% else %}
-                <p style="font-size: 13px; color: var(--ink-muted); margin: 0;">All products have healthy inventory levels.</p>
-            {% endif %}
+            </div>
+            <div class="dk-donut-legend">
+                {% for tab in status_tabs %}
+                <a href="?year={{ selected_year }}&status={{ tab.name }}" class="dk-legend-row">
+                    <span class="dk-legend-dot is-status-{{ tab.name|lower }}" aria-hidden="true"></span>
+                    <span class="dk-legend-name">{{ tab.name }}</span>
+                    <span class="mono dk-legend-val">{{ tab.count }}</span>
+                </a>
+                {% endfor %}
+            </div>
         </div>
     </div>
 </section>
 
-<!-- Orders Management Table -->
+<!-- Row 2 Visual Charts: Department Bar + Top Selling Products Bar + Stock Health Donut & Restock -->
+<section class="dk-charts-row-tri">
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Revenue by Department</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Non-cancelled sales share (₹)</span>
+            </div>
+        </div>
+        {% if category_breakdown %}
+            <div class="dk-chart-box" style="height: 225px;">
+                <canvas id="dkCategoryBarChart"></canvas>
+            </div>
+        {% else %}
+            <p style="font-size: 13px; color: var(--ink-muted); margin: 0;">No completed category sales recorded yet.</p>
+        {% endif %}
+    </div>
+
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Top Selling Products</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Ranked by gross revenue &amp; units</span>
+            </div>
+        </div>
+        {% if top_products_rows %}
+            <div class="dk-chart-box" style="height: 225px;">
+                <canvas id="dkTopProductsBarChart"></canvas>
+            </div>
+        {% else %}
+            <p style="font-size: 13px; color: var(--ink-muted); margin: 0;">No product sales recorded yet.</p>
+        {% endif %}
+    </div>
+
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Stock Health &amp; Restock</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Live inventory breakdown</span>
+            </div>
+            <a href="{% url 'admin_products_list' %}?stock_filter=low" style="font-size: 12px; color: var(--dk-cobalt); font-weight: 700;">All &rarr;</a>
+        </div>
+
+        <div class="dk-mini-stock-layout">
+            <div class="dk-mini-donut-box">
+                <canvas id="dkInventoryDonutChart"></canvas>
+                <div class="dk-donut-center" aria-hidden="true">
+                    <span class="dk-donut-center-val mono" style="font-size: 16px;">{{ total_products_count }}</span>
+                    <span class="dk-donut-center-lbl" style="font-size: 10px;">SKUs</span>
+                </div>
+            </div>
+            <div class="dk-mini-stock-stats">
+                <div class="dk-legend-row"><span class="dk-legend-dot is-healthy"></span><span class="dk-legend-name">Healthy (&gt;5)</span><span class="mono dk-legend-val">{{ healthy_stock_count }}</span></div>
+                <div class="dk-legend-row"><span class="dk-legend-dot is-low"></span><span class="dk-legend-name">Low (1–5)</span><span class="mono dk-legend-val">{{ low_stock_only_count }}</span></div>
+                <div class="dk-legend-row"><span class="dk-legend-dot is-oos"></span><span class="dk-legend-name">Out of stock</span><span class="mono dk-legend-val">{{ oos_stock_count }}</span></div>
+            </div>
+        </div>
+
+        {% if low_stock_products %}
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline);">
+                {% for p in low_stock_products|slice:":4" %}
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px;">
+                        <a href="{% url 'admin_product_edit' p.id %}" style="color: var(--ink-primary); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            {{ p.name }}
+                        </a>
+                        <div style="display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;">
+                            <span class="dk-badge {% if p.stock == 0 %}dk-badge-danger{% else %}dk-badge-warning{% endif %} mono">
+                                {{ p.stock }}
+                            </span>
+                            <form method="POST" action="{% url 'admin_product_quick_restock' p.id %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <input type="hidden" name="delta" value="10">
+                                <input type="hidden" name="next" value="{% url 'admin_orders_dashboard' %}">
+                                <button type="submit" class="dk-inline-pill-btn" title="Add 10 units">+10</button>
+                            </form>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p style="font-size: 12.5px; color: var(--positive); font-weight: 600; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--hairline);">
+                All active products have healthy stock levels.
+            </p>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Orders Fulfillment Desk with Bulk Status Updates -->
 <section class="dk-admin-card">
-    <div class="dk-admin-card-head">
+    <div class="dk-admin-card-head" style="flex-wrap: wrap; gap: 10px;">
         <div>
             <h2 class="dk-admin-card-title">Orders Fulfillment Desk</h2>
-            <span style="font-size: 12px; color: var(--ink-muted);">Status updates automatically notify customers via HTML email</span>
+            <span style="font-size: 12px; color: var(--ink-muted);">Select multiple orders for bulk dispatch or update individually (auto-emails customers)</span>
         </div>
 
         <form method="GET" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0;">
@@ -187,10 +284,28 @@
     </div>
 
     {% if orders %}
+    <!-- Bulk Order Actions Bar (shown dynamically when checkboxes are selected) -->
+    <form id="dkBulkOrderForm" method="POST" action="{% url 'admin_orders_bulk_status' %}" class="dk-bulk-bar" hidden>
+        {% csrf_token %}
+        <span id="dkBulkOrderCount" class="mono" style="font-size: 13px; font-weight: 700;">0 selected</span>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <label for="dkBulkStatusSelect" class="dk-sr-only">Bulk status</label>
+            <select id="dkBulkStatusSelect" name="bulk_status" class="dk-input" style="width: auto; min-height: 34px; padding: 4px 10px; font-size: 13px;">
+                {% for status_opt in status_choices %}
+                    <option value="{{ status_opt }}">Mark as {{ status_opt }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm">Apply Bulk Update</button>
+        </div>
+    </form>
+
     <div class="dk-table-wrap" tabindex="0" role="region" aria-label="Orders table">
         <table class="dk-table">
             <thead>
                 <tr>
+                    <th style="width: 36px;">
+                        <input type="checkbox" id="dkOrdersSelectAll" aria-label="Select all orders">
+                    </th>
                     <th>Order</th>
                     <th>Customer &amp; Delivery</th>
                     <th>Items</th>
@@ -203,7 +318,15 @@
             <tbody>
                 {% for order in orders %}
                 <tr>
-                    <td data-label="Order" class="mono" style="font-weight: 700;">#{{ order.id }}</td>
+                    <td data-label="Select">
+                        <input type="checkbox" name="order_ids" value="{{ order.id }}" form="dkBulkOrderForm" data-order-checkbox aria-label="Select order #{{ order.id }}">
+                    </td>
+                    <td data-label="Order" class="mono" style="font-weight: 700;">
+                        #{{ order.id }}
+                        {% if order.coupon_code %}
+                            <div style="margin-top: 3px;"><span class="dk-badge dk-badge-info" style="font-size: 10px;">{{ order.coupon_code }}</span></div>
+                        {% endif %}
+                    </td>
                     <td data-label="Customer">
                         <div style="font-weight: 600;">{{ order.full_name }}</div>
                         <div class="mono" style="font-size: 12px; color: var(--ink-muted);">{{ order.phone_number }}</div>
@@ -218,7 +341,12 @@
                             {% endfor %}
                         </ul>
                     </td>
-                    <td data-label="Total" class="mono" style="font-weight: 700;">₹{{ order.total_amount }}</td>
+                    <td data-label="Total" class="mono" style="font-weight: 700;">
+                        ₹{{ order.total_amount }}
+                        {% if order.discount_amount > 0 %}
+                            <div style="font-size: 11px; color: var(--positive);">-₹{{ order.discount_amount }}</div>
+                        {% endif %}
+                    </td>
                     <td data-label="Placed" style="font-size: 12.5px; color: var(--ink-muted); white-space: nowrap;">
                         {{ order.created_at|date:"d M Y, h:i A" }}
                     </td>
@@ -257,6 +385,5 @@
 </section>
 
 {{ revenue_dataset|json_script:"revenue-dataset-json" }}
-{{ category_labels|json_script:"category-labels-json" }}
-{{ category_data|json_script:"category-data-json" }}
+{{ charts_payload|json_script:"admin-charts-payload-json" }}
 {% endblock %}

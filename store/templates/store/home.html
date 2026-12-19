@@ -1,4 +1,5 @@
 {% extends 'store/base.html' %}
+{% load static %}
 
 {% block title %}DesiKart | Everyday Deals, Fashion, Electronics &amp; Home{% endblock %}
 
@@ -195,28 +196,28 @@
             <a href="#catalog" class="ud-view-all">View All</a>
         </div>
         <div class="ud-collections-grid">
-            <a href="{% url 'home' %}?category=electronics#catalog" class="ud-collection-tile">
-                <span class="ud-collection-word">AUDIO PRO</span>
+            <a href="{% url 'home' %}?category=electronics#catalog" class="ud-collection-tile" aria-label="Shop Audio Pro — Electronics & Tech">
+                <img src="{% static 'store/img/collections/audiopro.svg' %}" alt="Audio Pro" class="ud-collection-logo" width="180" height="64">
                 <span class="ud-collection-tag">Electronics &amp; Tech</span>
             </a>
-            <a href="{% url 'home' %}?category=clothes#catalog" class="ud-collection-tile">
-                <span class="ud-collection-word" style="font-style: italic;">HANDLOOM</span>
+            <a href="{% url 'home' %}?category=clothes#catalog" class="ud-collection-tile" aria-label="Shop Handloom — Cotton & Linen">
+                <img src="{% static 'store/img/collections/handloom.svg' %}" alt="Handloom" class="ud-collection-logo" width="180" height="64">
                 <span class="ud-collection-tag">Cotton &amp; Linen</span>
             </a>
-            <a href="{% url 'home' %}?category=footwear#catalog" class="ud-collection-tile">
-                <span class="ud-collection-word" style="color: #dc2626;">STRIDE</span>
+            <a href="{% url 'home' %}?category=footwear#catalog" class="ud-collection-tile" aria-label="Shop Stride — Active Footwear">
+                <img src="{% static 'store/img/collections/stride.svg' %}" alt="Stride" class="ud-collection-logo" width="180" height="64">
                 <span class="ud-collection-tag">Active Footwear</span>
             </a>
-            <a href="{% url 'home' %}?category=personal-care#catalog" class="ud-collection-tile">
-                <span class="ud-collection-word" style="letter-spacing: 0.1em;">BOTANICA</span>
+            <a href="{% url 'home' %}?category=personal-care#catalog" class="ud-collection-tile" aria-label="Shop Botanica — Personal Care">
+                <img src="{% static 'store/img/collections/botanica.svg' %}" alt="Botanica" class="ud-collection-logo" width="180" height="64">
                 <span class="ud-collection-tag">Personal Care</span>
             </a>
-            <a href="{% url 'home' %}?category=home-kitchen#catalog" class="ud-collection-tile">
-                <span class="ud-collection-word">HOMECRAFT</span>
+            <a href="{% url 'home' %}?category=home-kitchen#catalog" class="ud-collection-tile" aria-label="Shop Homecraft — Home & Kitchen">
+                <img src="{% static 'store/img/collections/homecraft.svg' %}" alt="Homecraft" class="ud-collection-logo" width="180" height="64">
                 <span class="ud-collection-tag">Home &amp; Kitchen</span>
             </a>
-            <a href="{% url 'home' %}?category=accessories#catalog" class="ud-collection-tile">
-                <span class="ud-collection-word" style="color: var(--dk-cobalt);">TIMEPIECES</span>
+            <a href="{% url 'home' %}?category=accessories#catalog" class="ud-collection-tile" aria-label="Shop Timepieces — Watches & Accessories">
+                <img src="{% static 'store/img/collections/timepieces.svg' %}" alt="Timepieces" class="ud-collection-logo" width="180" height="64">
                 <span class="ud-collection-tag">Watches &amp; Accessories</span>
             </a>
         </div>
@@ -246,7 +247,7 @@
                 <a href="#catalog" class="ud-view-all">View All</a>
             </div>
         </div>
-        <div class="ud-product-grid">
+        <div class="ud-product-grid ud-hscroll-mobile">
             {% for item in personalized_recommendations %}
                 {% include 'store/partials/_product_card.html' with item=item %}
             {% endfor %}
@@ -264,7 +265,7 @@
             </div>
             <a href="#catalog" class="ud-view-all">View All</a>
         </div>
-        <div class="ud-product-grid">
+        <div class="ud-product-grid ud-hscroll-mobile">
             {% for item in collaborative_recommendations %}
                 {% include 'store/partials/_product_card.html' with item=item %}
             {% endfor %}
@@ -272,18 +273,123 @@
     </section>
     {% endif %}
 
-    <!-- 4C. Category & Budget-Based Recommendations Shelf -->
-    {% if budget_recommendations %}
-    <section class="ud-section" aria-label="Within your budget">
+    <!-- 4C. Interactive Smart Budget Recommendations Shelf (works for ALL shoppers + live custom cap) -->
+    <section
+        id="budget-finder"
+        class="ud-section"
+        aria-label="Smart budget picks"
+        data-budget-finder
+        data-api-url="{% url 'budget_recommendations_api' %}"
+    >
         <div class="ud-section-head">
             <div>
                 <h2 class="ud-section-title">Within Your <span>Budget</span></h2>
-                <p class="ud-section-sub">Smart picks tailored to your preferred spend per category</p>
+                <p id="dkBudgetSummary" class="ud-section-sub">
+                    {% if budget_profile %}{{ budget_profile.summary_label }}{% else %}Smart value picks tailored to your preferred spend{% endif %}
+                </p>
             </div>
             <a href="#catalog" class="ud-view-all">View All</a>
         </div>
-        <div class="ud-product-grid">
-            {% for item in budget_recommendations %}
+
+        <div class="ud-budget-toolbar">
+            <div class="ud-budget-presets" role="group" aria-label="Quick budget tiers">
+                <button
+                    type="button"
+                    class="ud-budget-chip {% if not active_budget_max and not active_budget_min %}is-active{% endif %}"
+                    data-budget-preset
+                    data-min=""
+                    data-max=""
+                    aria-pressed="{% if not active_budget_max and not active_budget_min %}true{% else %}false{% endif %}"
+                >
+                    {% if budget_profile and budget_profile.has_personal_budget and budget_profile.overall_budget %}
+                        Smart Auto (~₹{{ budget_profile.overall_budget|floatformat:0 }})
+                    {% else %}
+                        Smart Auto
+                    {% endif %}
+                </button>
+                <button
+                    type="button"
+                    class="ud-budget-chip {% if active_budget_max == '500' and not active_budget_min %}is-active{% endif %}"
+                    data-budget-preset
+                    data-min=""
+                    data-max="500"
+                    aria-pressed="{% if active_budget_max == '500' and not active_budget_min %}true{% else %}false{% endif %}"
+                >
+                    Under ₹500
+                </button>
+                <button
+                    type="button"
+                    class="ud-budget-chip {% if active_budget_max == '1000' and not active_budget_min %}is-active{% endif %}"
+                    data-budget-preset
+                    data-min=""
+                    data-max="1000"
+                    aria-pressed="{% if active_budget_max == '1000' and not active_budget_min %}true{% else %}false{% endif %}"
+                >
+                    Under ₹1,000
+                </button>
+                <button
+                    type="button"
+                    class="ud-budget-chip {% if active_budget_max == '2000' and not active_budget_min %}is-active{% endif %}"
+                    data-budget-preset
+                    data-min=""
+                    data-max="2000"
+                    aria-pressed="{% if active_budget_max == '2000' and not active_budget_min %}true{% else %}false{% endif %}"
+                >
+                    Under ₹2,000
+                </button>
+                <button
+                    type="button"
+                    class="ud-budget-chip {% if active_budget_min == '2000' and active_budget_max == '5000' %}is-active{% endif %}"
+                    data-budget-preset
+                    data-min="2000"
+                    data-max="5000"
+                    aria-pressed="{% if active_budget_min == '2000' and active_budget_max == '5000' %}true{% else %}false{% endif %}"
+                >
+                    ₹2,000 – ₹5,000
+                </button>
+            </div>
+
+            <form method="GET" action="{% url 'home' %}#budget-finder" id="dkBudgetCustomForm" class="ud-budget-custom">
+                <label for="dkBudgetCatSelect" class="dk-sr-only">Filter budget picks by department</label>
+                <select id="dkBudgetCatSelect" name="budget_cat" class="ud-budget-select">
+                    <option value="">All Departments</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.slug }}" {% if active_budget_cat == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+                <label for="dkBudgetMaxInput" class="dk-sr-only">Custom max budget in rupees</label>
+                <input
+                    id="dkBudgetMaxInput"
+                    type="number"
+                    name="budget_max"
+                    min="50"
+                    step="50"
+                    inputmode="numeric"
+                    value="{{ active_budget_max }}"
+                    placeholder="Max ₹"
+                    class="ud-budget-input mono"
+                >
+                <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm ud-budget-go-btn">Apply</button>
+            </form>
+        </div>
+
+        <div id="dkBudgetGrid" class="ud-product-grid ud-hscroll-mobile" aria-live="polite">
+            {% include 'store/partials/_budget_cards.html' with items=budget_recommendations %}
+        </div>
+    </section>
+
+    <!-- 4D. Continue Shopping · Recently Viewed Shelf -->
+    {% if recently_viewed_products|length >= 2 %}
+    <section class="ud-section" aria-label="Recently viewed products">
+        <div class="ud-section-head">
+            <div>
+                <h2 class="ud-section-title">Recently <span>Viewed</span></h2>
+                <p class="ud-section-sub">Pick up right where you left off</p>
+            </div>
+            <a href="#catalog" class="ud-view-all">Explore More</a>
+        </div>
+        <div class="ud-product-grid ud-hscroll-mobile">
+            {% for item in recently_viewed_products %}
                 {% include 'store/partials/_product_card.html' with item=item %}
             {% endfor %}
         </div>

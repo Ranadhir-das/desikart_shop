@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 64" fill="none" role="img" aria-label="Homecraft">
+  <!-- Architectural Roof & Arch Emblem -->
+  <g transform="translate(10, 14)">
+    <path d="M4 17L18 5L32 17" stroke="#141414" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8 15V31H28V15" stroke="#141414" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M14.5 31V23C14.5 21.1 16.1 19.5 18 19.5C19.9 19.5 21.5 21.1 21.5 23V31" fill="#D97706"/>
+  </g>
+  <!-- Modern Architectural Wordmark -->
+  <text x="50" y="32" fill="#141414" font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif" font-size="14.5" font-weight="800" letter-spacing="1.1">HOMECRAFT</text>
+  <rect x="50" y="37" width="16" height="2.4" rx="1.2" fill="#D97706"/>
+  <text x="71" y="42.5" fill="#6B7280" font-family="'Inter', system-ui, sans-serif" font-size="8" font-weight="600" letter-spacing="1.2">LIVING STUDIO</text>
+</svg>

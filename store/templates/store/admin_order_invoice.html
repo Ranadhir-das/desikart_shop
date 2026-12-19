@@ -177,6 +177,12 @@
                     <td class="mono" style="text-align: right; font-weight: 600;">₹{{ item.subtotal }}</td>
                 </tr>
                 {% endfor %}
+                {% if order.coupon_code and order.discount_amount > 0 %}
+                <tr>
+                    <td colspan="3" style="text-align: right; color: #15803d; font-weight: 600;">Promo Discount ({{ order.coupon_code }})</td>
+                    <td class="mono" style="text-align: right; color: #15803d; font-weight: 700;">&minus; ₹{{ order.discount_amount }}</td>
+                </tr>
+                {% endif %}
                 <tr class="total-row">
                     <td colspan="3" style="text-align: right;">Grand Total Payable (COD)</td>
                     <td class="mono" style="text-align: right;">₹{{ order.total_amount }}</td>

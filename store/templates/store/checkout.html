@@ -25,11 +25,48 @@
                 </div>
 
                 <div style="padding: 22px 24px;">
-                    <form method="POST" novalidate>
+                    {% if saved_addresses %}
+                    <div class="dk-checkout-addr-picker" aria-label="Choose a saved address">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 10px; flex-wrap: wrap;">
+                            <span style="font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted);">
+                                Quick Select Saved Address
+                            </span>
+                            <a href="{% url 'profile' %}?section=addresses" style="font-size: 12.5px; font-weight: 600; color: var(--dk-cobalt);">Manage addresses</a>
+                        </div>
+                        <div class="dk-checkout-addr-grid">
+                            {% for addr in saved_addresses %}
+                            <button
+                                type="button"
+                                class="dk-checkout-addr-tile {% if addr.is_default %}is-selected{% endif %}"
+                                data-checkout-addr
+                                data-full-name="{{ addr.full_name }}"
+                                data-phone="{{ addr.phone_number }}"
+                                data-address="{{ addr.shipping_address }}"
+                                data-city="{{ addr.city }}"
+                                data-pincode="{{ addr.zip_code }}"
+                            >
+                                <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+                                    <span class="dk-addr-type-pill">{{ addr.label }}</span>
+                                    {% if addr.is_default %}<span class="dk-addr-default-pill">Default</span>{% endif %}
+                                </div>
+                                <strong style="font-size: 13.5px; display: block;">{{ addr.full_name }}</strong>
+                                <span style="font-size: 12.5px; color: var(--ink-secondary); display: block; line-height: 1.45; margin-top: 2px;">
+                                    {{ addr.shipping_address|truncatechars:62 }}, {{ addr.city }} &mdash; {{ addr.zip_code }}
+                                </span>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <form method="POST" novalidate data-checkout-form data-pincode-url-template="{% url 'pincode_lookup_api' '000000' %}">
                         {% csrf_token %}
                         {% if buy_now_id %}
                             <input type="hidden" name="buy_now" value="{{ buy_now_id }}">
                             <input type="hidden" name="qty" value="{{ buy_now_qty|default:1 }}">
+                            {% if buy_now_variant_id %}
+                                <input type="hidden" name="variant" value="{{ buy_now_variant_id }}">
+                            {% endif %}
                         {% endif %}
 
                         {% if form.non_field_errors %}
@@ -91,42 +128,93 @@
             </div>
         </div>
 
-        <aside class="fk-white-card" style="position: sticky; top: 76px;">
-            <div class="fk-card-section-head">Price Details</div>
-            <div class="fk-price-summary-body">
-                {% for item in checkout_items %}
-                    <div class="dk-summary-row" style="align-items: flex-start; gap: 10px;">
-                        <span>{{ item.product.name }} <strong class="mono">&times;{{ item.quantity }}</strong></span>
-                        <span class="mono" style="font-weight: 600;">₹{{ item.subtotal }}</span>
+        <aside style="display: flex; flex-direction: column; gap: 16px; position: sticky; top: 84px;">
+            <div class="fk-white-card">
+                <div class="fk-card-section-head">Promo Code</div>
+                <div style="padding: 14px 20px;">
+                    {% if applied_coupon %}
+                        <div class="ud-coupon-applied">
+                            <div>
+                                <strong class="mono" style="font-size: 14px;">{{ applied_coupon.code }}</strong>
+                                <div style="font-size: 12px; color: var(--positive);">&minus; ₹{{ coupon_discount }} applied</div>
+                            </div>
+                            <form method="POST" action="{% url 'remove_coupon' %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button type="submit" class="dk-btn dk-btn-ghost dk-btn-sm" style="color: var(--danger);">Remove</button>
+                            </form>
+                        </div>
+                    {% else %}
+                        <form method="POST" action="{% url 'apply_coupon' %}" class="ud-coupon-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            {% if buy_now_id %}
+                                <input type="hidden" name="buy_now" value="{{ buy_now_id }}">
+                                <input type="hidden" name="qty" value="{{ buy_now_qty|default:1 }}">
+                                {% if buy_now_variant_id %}
+                                    <input type="hidden" name="variant" value="{{ buy_now_variant_id }}">
+                                {% endif %}
+                            {% endif %}
+                            <input type="text" name="code" class="dk-input" placeholder="Promo code" style="text-transform: uppercase; min-height: 38px;" required>
+                            <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm" style="min-height: 38px;">Apply</button>
+                        </form>
+                    {% endif %}
+                    {% if coupon_warning %}
+                        <p style="margin: 8px 0 0; font-size: 12px; color: var(--warning); font-weight: 600;">{{ coupon_warning }}</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="fk-white-card">
+                <div class="fk-card-section-head">Price Details</div>
+                <div class="fk-price-summary-body">
+                    {% for item in checkout_items %}
+                        <div class="dk-summary-row" style="align-items: flex-start; gap: 10px;">
+                            <span>
+                                {{ item.product.name }}
+                                {% if item.variant_label %}
+                                    <span class="ud-variant-tag" style="margin-left: 4px;">{{ item.variant_label }}</span>
+                                {% endif %}
+                                <strong class="mono">&times;{{ item.quantity }}</strong>
+                            </span>
+                            <span class="mono" style="font-weight: 600;">₹{{ item.subtotal }}</span>
+                        </div>
+                    {% endfor %}
+
+                    {% if product_savings > 0 %}
+                    <div class="dk-summary-row" style="border-top: 1px solid var(--hairline); padding-top: 12px;">
+                        <span>MRP Total</span>
+                        <span class="mono">₹{{ mrp_total }}</span>
                     </div>
-                {% endfor %}
-
-                {% if total_savings > 0 %}
-                <div class="dk-summary-row" style="border-top: 1px solid var(--hairline); padding-top: 12px;">
-                    <span>MRP Total</span>
-                    <span class="mono">₹{{ mrp_total }}</span>
-                </div>
-                <div class="dk-summary-row">
-                    <span>Savings</span>
-                    <span class="mono" style="color: var(--fk-green); font-weight: 600;">&minus; ₹{{ total_savings }}</span>
-                </div>
-                {% endif %}
-
-                <div class="dk-summary-row">
-                    <span>Delivery Charges</span>
-                    <span style="color: var(--fk-green); font-weight: 700;">FREE</span>
-                </div>
-
-                <div class="dk-summary-total">
-                    <span>Total Payable</span>
-                    <span class="mono">₹{{ total_price }}</span>
-                </div>
-
-                {% if total_savings > 0 %}
-                    <div class="fk-savings-banner">
-                        Your Total Savings on this order ₹{{ total_savings }}
+                    <div class="dk-summary-row">
+                        <span>Product Savings</span>
+                        <span class="mono" style="color: var(--dk-emerald); font-weight: 600;">&minus; ₹{{ product_savings }}</span>
                     </div>
-                {% endif %}
+                    {% endif %}
+
+                    {% if coupon_discount > 0 %}
+                    <div class="dk-summary-row">
+                        <span>Promo ({{ applied_coupon.code }})</span>
+                        <span class="mono" style="color: var(--dk-emerald); font-weight: 700;">&minus; ₹{{ coupon_discount }}</span>
+                    </div>
+                    {% endif %}
+
+                    <div class="dk-summary-row">
+                        <span>Delivery Charges</span>
+                        <span style="color: var(--dk-emerald); font-weight: 700;">FREE</span>
+                    </div>
+
+                    <div class="dk-summary-total">
+                        <span>Total Payable</span>
+                        <span class="mono">₹{{ total_price }}</span>
+                    </div>
+
+                    {% if total_savings > 0 %}
+                        <div class="fk-savings-banner">
+                            Your Total Savings on this order ₹{{ total_savings }}
+                        </div>
+                    {% endif %}
+                </div>
             </div>
         </aside>
     </div>

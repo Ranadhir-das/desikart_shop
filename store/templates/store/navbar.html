@@ -4,15 +4,27 @@
     <div class="ud-top-bar-inner">
         <span class="ud-top-welcome">Welcome to DesiKart &mdash; Everyday Deals Across India</span>
         <div class="ud-top-links">
-            <a href="{% if user.is_authenticated %}{% url 'profile' %}#saved-address{% else %}{% url 'user_login' %}{% endif %}" class="ud-top-link">
+            <a href="{% if user.is_authenticated %}{% url 'profile' %}?section=addresses{% else %}{% url 'user_login' %}{% endif %}" class="ud-top-link">
                 <svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
                     <circle cx="12" cy="10" r="3"/>
                 </svg>
-                <span>{% if user_pincode %}Deliver to <strong>{{ user_pincode }}</strong>{% else %}Pan-India Delivery{% endif %}</span>
+                <span id="dkNavDeliveryLocation">
+                    {% if user_city and user_pincode %}
+                        Deliver to <strong>{{ user_city }} {{ user_pincode }}</strong>
+                    {% elif user_pincode %}
+                        Deliver to <strong>{{ user_pincode }}</strong>
+                    {% elif user_city %}
+                        Deliver to <strong>{{ user_city }}</strong>
+                    {% elif user.is_authenticated %}
+                        Set Delivery Location
+                    {% else %}
+                        Pan-India Delivery
+                    {% endif %}
+                </span>
             </a>
             <span class="ud-top-sep" aria-hidden="true">|</span>
-            <a href="{% if user.is_authenticated %}{% url 'profile' %}#my-orders{% else %}{% url 'user_login' %}{% endif %}" class="ud-top-link">
+            <a href="{% if user.is_authenticated %}{% url 'profile' %}?section=orders{% else %}{% url 'user_login' %}{% endif %}" class="ud-top-link">
                 <svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="1" y="3" width="15" height="13" rx="1"/>
                     <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
@@ -116,13 +128,14 @@
                         class="ud-nav-link"
                         aria-haspopup="true"
                         aria-expanded="false"
+                        aria-label="Account menu"
                     >
                         <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                             <circle cx="12" cy="8" r="4"/>
                             <path d="M4 20a8 8 0 0 1 16 0"/>
                         </svg>
-                        <span>{{ user.first_name|default:user.username }}</span>
-                        <svg class="dk-icon" style="width: 14px; height: 14px;" viewBox="0 0 24 24" aria-hidden="true">
+                        <span class="ud-nav-user-label">{{ user.first_name|default:user.username }}</span>
+                        <svg class="dk-icon ud-nav-caret" style="width: 14px; height: 14px;" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="m6 9 6 6 6-6"/>
                         </svg>
                     </button>
@@ -130,10 +143,30 @@
                     <div id="dkAccountMenu" class="dk-account-menu" role="menu">
                         <a href="{% url 'profile' %}" class="dk-menu-item" role="menuitem">
                             <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="8" r="4"/>
+                                <path d="M4 20a8 8 0 0 1 16 0"/>
+                            </svg>
+                            <span>My Account</span>
+                        </a>
+                        <a href="{% url 'profile' %}?section=orders" class="dk-menu-item" role="menuitem">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
                                 <rect x="8" y="2" width="8" height="4" rx="1"/>
                             </svg>
-                            <span>My Orders &amp; Address</span>
+                            <span>My Orders</span>
+                        </a>
+                        <a href="{% url 'profile' %}?section=addresses" class="dk-menu-item" role="menuitem">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                                <circle cx="12" cy="10" r="3"/>
+                            </svg>
+                            <span>Addresses &amp; Location</span>
+                        </a>
+                        <a href="{% url 'wishlist_detail' %}" class="dk-menu-item" role="menuitem">
+                            <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                            </svg>
+                            <span>My Wishlist ({{ wishlist_count|default:0 }})</span>
                         </a>
                         <a href="{% url 'cart_detail' %}" class="dk-menu-item" role="menuitem">
                             <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -184,16 +217,30 @@
                     </div>
                 </div>
             {% else %}
-                <a href="{% url 'user_login' %}" class="ud-nav-link">
+                <a href="{% url 'user_login' %}" class="ud-nav-link" aria-label="Sign in or sign up">
                     <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="12" cy="8" r="4"/>
                         <path d="M4 20a8 8 0 0 1 16 0"/>
                     </svg>
-                    <span>Sign Up / Sign In</span>
+                    <span class="ud-nav-user-label">Sign Up / Sign In</span>
                 </a>
             {% endif %}
 
             <span class="ud-nav-divider" aria-hidden="true"></span>
+
+            <a href="{% url 'wishlist_detail' %}" class="ud-nav-link" aria-label="Wishlist">
+                <span class="fk-cart-icon-wrap">
+                    <svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                    </svg>
+                    <span
+                        class="fk-cart-badge"
+                        data-wishlist-count
+                        data-empty="{% if wishlist_count > 0 %}false{% else %}true{% endif %}"
+                    >{{ wishlist_count|default:0 }}</span>
+                </span>
+                <span class="ud-nav-label-sm-hide">Wishlist</span>
+            </a>
 
             <button
                 type="button"

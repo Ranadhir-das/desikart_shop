@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 64" fill="none" role="img" aria-label="Stride">
+  <!-- Kinetic Speed Wing Emblem -->
+  <g transform="translate(13, 15)">
+    <path d="M2 27L16 7H25L11 27H2Z" fill="#DC2626"/>
+    <path d="M15 27L25.5 12H33L22.5 27H15Z" fill="#141414"/>
+    <path d="M2 31H31L29.2 33.5H0.5L2 31Z" fill="#141414" opacity="0.22"/>
+  </g>
+  <!-- Athletic Slanted Wordmark -->
+  <text x="55" y="36" fill="#141414" font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif" font-size="21" font-weight="900" font-style="italic" letter-spacing="1.2">STRIDE</text>
+  <rect x="55" y="41" width="28" height="3" rx="1.5" fill="#DC2626"/>
+  <text x="88" y="45" fill="#6B7280" font-family="'Inter', system-ui, sans-serif" font-size="8" font-weight="700" letter-spacing="1.4">RUN LAB</text>
+</svg>

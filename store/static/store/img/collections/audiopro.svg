@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 64" fill="none" role="img" aria-label="Audio Pro">
+  <!-- Acoustic Equalizer Monogram -->
+  <rect x="12" y="14" width="36" height="36" rx="9" fill="#141414"/>
+  <rect x="20" y="28" width="3" height="10" rx="1.5" fill="#FFFFFF" opacity="0.65"/>
+  <rect x="25.5" y="22" width="3" height="22" rx="1.5" fill="#F5B700"/>
+  <rect x="31" y="25" width="3" height="16" rx="1.5" fill="#FFFFFF"/>
+  <rect x="36.5" y="29" width="3" height="8" rx="1.5" fill="#FFFFFF" opacity="0.75"/>
+  <!-- Geometric Wordmark -->
+  <text x="58" y="31" fill="#141414" font-family="'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif" font-size="17" font-weight="800" letter-spacing="0.8">AUDIO</text>
+  <rect x="58" y="36" width="34" height="14" rx="3.5" fill="#135BC6"/>
+  <text x="75" y="46.2" text-anchor="middle" fill="#FFFFFF" font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.6">PRO</text>
+  <text x="97" y="46" fill="#6B7280" font-family="'Inter', system-ui, sans-serif" font-size="8.5" font-weight="600" letter-spacing="0.4">SOUND</text>
+</svg>

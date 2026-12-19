@@ -1,0 +1,242 @@
+{% extends 'store/admin_base.html' %}
+
+{% block title %}Reports &amp; Analytics — DesiKart Studio{% endblock %}
+{% block page_heading %}Executive Reports &amp; Analytics{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block topbar_actions %}
+<form method="GET" style="margin: 0;">
+    <label for="analyticsYearSelect" class="dk-sr-only">Report year</label>
+    <select id="analyticsYearSelect" name="year" class="dk-input" style="width: auto; min-height: 34px; padding: 4px 10px; font-size: 13px;" onchange="this.form.submit()">
+        {% for yr in available_years %}
+            <option value="{{ yr }}" {% if yr == selected_year %}selected{% endif %}>Year {{ yr }}</option>
+        {% endfor %}
+    </select>
+</form>
+<a href="{% url 'admin_analytics_export_csv' %}?year={{ selected_year }}" class="dk-btn dk-btn-primary dk-btn-sm">
+    Download Report CSV
+</a>
+{% endblock %}
+
+{% block admin_content %}
+<!-- 4 Executive Summary KPIs -->
+<section class="dk-kpi-grid" aria-label="Executive analytics KPIs">
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Net Revenue</span>
+            <span class="dk-kpi-icon is-gold" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">₹{{ total_revenue }}</span>
+        <span class="dk-kpi-meta">Promo savings given: <strong class="mono">₹{{ total_discount_given }}</strong></span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Avg Order Value</span>
+            <span class="dk-kpi-icon is-cobalt" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">₹{{ avg_order_value }}</span>
+        <span class="dk-kpi-meta">{{ total_units_sold }} units across {{ active_orders_count }} active orders</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Fulfillment / Cancel</span>
+            <span class="dk-kpi-icon is-green" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ fulfillment_rate_pct }}%</span>
+        <span class="dk-kpi-meta">{{ delivered_orders }} delivered &middot; {{ cancel_rate_pct }}% cancelled</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Store Rating</span>
+            <span class="dk-kpi-icon is-gold" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ avg_store_rating }}&#9733;</span>
+        <span class="dk-kpi-meta">{{ nav_reviews_count }} verified customer reviews</span>
+    </div>
+</section>
+
+<!-- 1-Click Report Export Center -->
+<section class="dk-admin-card" style="margin-bottom: var(--sp-5); padding: 14px 20px;">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <strong style="font-size: 13.5px; color: var(--ink-primary);">Downloadable CSV Business Reports</strong>
+            <span style="display: block; font-size: 12px; color: var(--ink-muted);">Spreadsheet-safe exports for accounting, restocking, and CRM analysis</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <a href="{% url 'admin_analytics_export_csv' %}?year={{ selected_year }}" class="dk-btn dk-btn-secondary dk-btn-sm">Sales &amp; Analytics CSV</a>
+            <a href="{% url 'admin_orders_export_csv' %}" class="dk-btn dk-btn-secondary dk-btn-sm">Orders CSV</a>
+            <a href="{% url 'admin_products_export_csv' %}" class="dk-btn dk-btn-secondary dk-btn-sm">Inventory CSV</a>
+            <a href="{% url 'admin_customers_export_csv' %}" class="dk-btn dk-btn-secondary dk-btn-sm">Customers &amp; LTV CSV</a>
+        </div>
+    </div>
+</section>
+
+<!-- Row 1: Revenue & Volume Curve + Order Pipeline Donut -->
+<section class="dk-charts-row-main">
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head" style="flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h2 class="dk-admin-card-title">Revenue, Discounts &amp; Orders ({{ selected_year }})</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Switch between annual monthly curve, last 30 days, and last 7 days</span>
+            </div>
+            <div class="dk-seg-control" role="group" aria-label="Timeframe">
+                <button type="button" class="dk-seg-btn is-active" data-rev-range="monthly">Monthly</button>
+                <button type="button" class="dk-seg-btn" data-rev-range="daily30">30D</button>
+                <button type="button" class="dk-seg-btn" data-rev-range="daily7">7D</button>
+            </div>
+        </div>
+        <div class="dk-chart-box" style="height: 290px;">
+            <canvas id="dkAdminRevenueChart"></canvas>
+        </div>
+    </div>
+
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Order Pipeline Donut</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Share by fulfillment stage</span>
+            </div>
+        </div>
+        <div class="dk-donut-wrap">
+            <div class="dk-donut-canvas-box">
+                <canvas id="dkOrderStatusDonut"></canvas>
+                <div class="dk-donut-center" aria-hidden="true">
+                    <span class="dk-donut-center-val mono">{{ total_orders_count }}</span>
+                    <span class="dk-donut-center-lbl">Orders</span>
+                </div>
+            </div>
+            <div class="dk-donut-legend">
+                {% for tab in status_tabs %}
+                <a href="{% url 'admin_orders_dashboard' %}?status={{ tab.name }}" class="dk-legend-row">
+                    <span class="dk-legend-dot is-status-{{ tab.name|lower }}"></span>
+                    <span class="dk-legend-name">{{ tab.name }}</span>
+                    <span class="mono dk-legend-val">{{ tab.count }}</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Row 2: Department Bar + Top Selling Products Bar + Regional Cities Bar -->
+<section class="dk-charts-row-tri">
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Revenue by Department</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Gross revenue across categories</span>
+            </div>
+        </div>
+        <div class="dk-chart-box" style="height: 240px;">
+            <canvas id="dkCategoryBarChart"></canvas>
+        </div>
+    </div>
+
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Top Selling Products</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Best performers by ₹ revenue</span>
+            </div>
+        </div>
+        <div class="dk-chart-box" style="height: 240px;">
+            <canvas id="dkTopProductsBarChart"></canvas>
+        </div>
+    </div>
+
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Top Delivery Cities</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Regional sales by city (₹)</span>
+            </div>
+        </div>
+        <div class="dk-chart-box" style="height: 240px;">
+            <canvas id="dkTopCitiesBarChart"></canvas>
+        </div>
+    </div>
+</section>
+
+<!-- Row 3: Ratings Bar + Inventory Health Donut + Top Customers Leaderboard -->
+<section class="dk-charts-row-tri">
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Customer Ratings Breakdown</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">5-star to 1-star review distribution</span>
+            </div>
+        </div>
+        <div class="dk-chart-box" style="height: 220px;">
+            <canvas id="dkRatingsBarChart"></canvas>
+        </div>
+    </div>
+
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Inventory Health</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Healthy vs Low vs Out-of-Stock</span>
+            </div>
+        </div>
+        <div class="dk-mini-stock-layout" style="margin-top: 8px;">
+            <div class="dk-mini-donut-box">
+                <canvas id="dkInventoryDonutChart"></canvas>
+                <div class="dk-donut-center" aria-hidden="true">
+                    <span class="dk-donut-center-val mono" style="font-size: 16px;">{{ total_products_count }}</span>
+                    <span class="dk-donut-center-lbl" style="font-size: 10px;">SKUs</span>
+                </div>
+            </div>
+            <div class="dk-mini-stock-stats">
+                <div class="dk-legend-row"><span class="dk-legend-dot is-healthy"></span><span class="dk-legend-name">Healthy (&gt;5)</span><span class="mono dk-legend-val">{{ healthy_stock_count }}</span></div>
+                <div class="dk-legend-row"><span class="dk-legend-dot is-low"></span><span class="dk-legend-name">Low (1–5)</span><span class="mono dk-legend-val">{{ low_stock_only_count }}</span></div>
+                <div class="dk-legend-row"><span class="dk-legend-dot is-oos"></span><span class="dk-legend-name">Out of stock</span><span class="mono dk-legend-val">{{ oos_stock_count }}</span></div>
+                <div class="dk-legend-row"><span class="dk-legend-dot" style="background: #9ca3af;"></span><span class="dk-legend-name">Hidden</span><span class="mono dk-legend-val">{{ hidden_products_count }}</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <div>
+                <h2 class="dk-admin-card-title">Top Buyers &amp; Promos</h2>
+                <span style="font-size: 12px; color: var(--ink-muted);">Highest lifetime value customers</span>
+            </div>
+            <a href="{% url 'admin_customers_list' %}" style="font-size: 12px; color: var(--dk-cobalt); font-weight: 700;">Directory &rarr;</a>
+        </div>
+        {% if top_customers %}
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                {% for c in top_customers %}
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid var(--hairline);">
+                        <div style="min-width: 0;">
+                            <div style="font-weight: 600; color: var(--ink-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                {{ c.get_full_name|default:c.username }}
+                            </div>
+                            <div style="font-size: 11.5px; color: var(--ink-muted);">{{ c.order_count }} order{{ c.order_count|pluralize }}</div>
+                        </div>
+                        <span class="mono" style="font-weight: 700; flex-shrink: 0;">₹{{ c.total_spent }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p style="font-size: 13px; color: var(--ink-muted); margin: 0;">No completed buyer orders yet.</p>
+        {% endif %}
+    </div>
+</section>
+
+{{ revenue_dataset|json_script:"revenue-dataset-json" }}
+{{ charts_payload|json_script:"admin-charts-payload-json" }}
+{% endblock %}

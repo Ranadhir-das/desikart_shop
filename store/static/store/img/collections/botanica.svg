@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 64" fill="none" role="img" aria-label="Botanica">
+  <!-- Minimalist Botanical Leaf & Serum Drop -->
+  <g transform="translate(11, 13)">
+    <circle cx="19" cy="19" r="17" stroke="#15803D" stroke-opacity="0.28" stroke-width="1.5" fill="#F0FDF4"/>
+    <path d="M19 9C13.5 14 12.5 20.5 15.5 25.5C17 27.8 19 28.5 19 28.5C19 28.5 21 27.8 22.5 25.5C25.5 20.5 24.5 14 19 9Z" fill="#15803D"/>
+    <path d="M19 13V28" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M19 19L15.8 16.5M19 22.5L22.2 20" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+  <!-- Refined Botanical Wordmark -->
+  <text x="55" y="33" fill="#141414" font-family="Georgia, 'Times New Roman', serif" font-size="16" font-weight="700" letter-spacing="2.1">BOTANICA</text>
+  <text x="56" y="45.5" fill="#15803D" font-family="'Inter', system-ui, sans-serif" font-size="8" font-weight="700" letter-spacing="1.8">PURE CARE</text>
+</svg>

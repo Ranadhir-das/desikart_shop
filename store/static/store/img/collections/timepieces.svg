@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 64" fill="none" role="img" aria-label="Timepieces">
+  <!-- Horology Watch-Dial Monogram -->
+  <g transform="translate(10, 13)">
+    <rect x="14.5" y="1" width="9" height="4" rx="1.5" fill="#135BC6"/>
+    <rect x="14.5" y="33" width="9" height="4" rx="1.5" fill="#135BC6"/>
+    <circle cx="19" cy="19" r="14.5" stroke="#141414" stroke-width="2.2" fill="#FFFFFF"/>
+    <circle cx="19" cy="19" r="11.5" stroke="#135BC6" stroke-opacity="0.25" stroke-width="1"/>
+    <!-- 12, 3, 6, 9 indices -->
+    <line x1="19" y1="7.5" x2="19" y2="10" stroke="#141414" stroke-width="1.6" stroke-linecap="round"/>
+    <line x1="19" y1="28" x2="19" y2="30.5" stroke="#141414" stroke-width="1.6" stroke-linecap="round"/>
+    <line x1="7.5" y1="19" x2="10" y2="19" stroke="#141414" stroke-width="1.6" stroke-linecap="round"/>
+    <line x1="28" y1="19" x2="30.5" y2="19" stroke="#141414" stroke-width="1.6" stroke-linecap="round"/>
+    <!-- Classic 10:10 watch hands -->
+    <line x1="19" y1="19" x2="13.5" y2="15" stroke="#141414" stroke-width="2" stroke-linecap="round"/>
+    <line x1="19" y1="19" x2="25.5" y2="13.5" stroke="#135BC6" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="19" cy="19" r="2" fill="#141414"/>
+  </g>
+  <!-- Horology Lockup -->
+  <text x="51" y="32.5" fill="#135BC6" font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif" font-size="14.2" font-weight="800" letter-spacing="1">TIMEPIECES</text>
+  <text x="52" y="44.5" fill="#6B7280" font-family="'Inter', system-ui, sans-serif" font-size="8" font-weight="600" letter-spacing="1.6">CHRONO &amp; GEAR</text>
+</svg>

@@ -62,17 +62,21 @@
 
             {% if product.is_in_stock %}
             <div class="fk-pdp-cta-row">
-                <div class="dk-qty-stepper" data-qty-stepper data-max-stock="{{ product.stock }}">
-                    <button type="button" data-qty-dec aria-label="Decrease quantity">&minus;</button>
-                    <input type="text" value="1" inputmode="numeric" aria-label="Quantity">
-                    <button type="button" data-qty-inc aria-label="Increase quantity">+</button>
+                <div class="fk-pdp-qty-bar">
+                    <span class="fk-pdp-qty-label">Quantity</span>
+                    <div class="dk-qty-stepper" data-qty-stepper data-max-stock="{% if default_variant %}{{ default_variant.stock }}{% else %}{{ product.stock }}{% endif %}">
+                        <button type="button" data-qty-dec aria-label="Decrease quantity">&minus;</button>
+                        <input type="text" value="1" inputmode="numeric" aria-label="Quantity">
+                        <button type="button" data-qty-inc aria-label="Increase quantity">+</button>
+                    </div>
                 </div>
 
                 <div class="fk-pdp-cta-actions">
                     <form method="POST" action="{% url 'add_to_cart' product.id %}" data-ajax-cart style="margin: 0;">
                         {% csrf_token %}
                         <input type="hidden" id="dkPdpCartQty" name="quantity" value="1">
-                        <button type="submit" class="dk-btn dk-btn-cart">
+                        <input type="hidden" id="dkPdpVariantId" name="variant_id" value="{% if default_variant %}{{ default_variant.id }}{% endif %}">
+                        <button type="submit" id="dkPdpAddToCartBtn" class="dk-btn dk-btn-cart">
                             <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                                 <circle cx="9" cy="20" r="1.5"/>
                                 <circle cx="18" cy="20" r="1.5"/>
@@ -84,7 +88,7 @@
 
                     <a
                         id="dkPdpBuyNowLink"
-                        href="{% url 'buy_now' product.id %}?qty=1"
+                        href="{% url 'buy_now' product.id %}?qty=1{% if default_variant %}&variant={{ default_variant.id }}{% endif %}"
                         data-base-href="{% url 'buy_now' product.id %}"
                         class="dk-btn dk-btn-buy"
                     >
@@ -114,7 +118,20 @@
                 <span>{{ product.name|truncatechars:42 }}</span>
             </nav>
 
-            <h1 class="fk-pdp-title">{{ product.name }}</h1>
+            <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
+                <h1 class="fk-pdp-title" style="margin-bottom: 10px;">{{ product.name }}</h1>
+                <button
+                    type="button"
+                    class="ud-wishlist-pdp-btn {% if product.id in wishlist_product_ids %}is-saved{% endif %}"
+                    data-wishlist-toggle="{% url 'toggle_wishlist' product.id %}"
+                    aria-pressed="{% if product.id in wishlist_product_ids %}true{% else %}false{% endif %}"
+                >
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                    </svg>
+                    <span data-wishlist-label>{% if product.id in wishlist_product_ids %}Saved{% else %}Save{% endif %}</span>
+                </button>
+            </div>
 
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 {% if product.total_reviews > 0 %}
@@ -125,9 +142,11 @@
                 {% endif %}
                 <span class="fk-assured" style="margin-left: 0; font-size: 12px; padding: 3px 10px;">DesiKart Verified</span>
                 {% if product.is_in_stock %}
-                    <span class="dk-badge dk-badge-success">In Stock ({{ product.stock }} left)</span>
+                    <span id="dkPdpStockBadge" class="dk-badge dk-badge-success">
+                        In Stock ({% if default_variant %}{{ default_variant.stock }}{% else %}{{ product.stock }}{% endif %} left)
+                    </span>
                 {% else %}
-                    <span class="dk-badge dk-badge-danger">Out of Stock</span>
+                    <span id="dkPdpStockBadge" class="dk-badge dk-badge-danger">Out of Stock</span>
                 {% endif %}
             </div>
 
@@ -136,7 +155,7 @@
             {% endif %}
 
             <div class="fk-pdp-price-strip">
-                <span class="fk-pdp-price">₹{{ product.effective_price }}</span>
+                <span id="dkPdpPrice" class="fk-pdp-price">₹{% if default_variant %}{{ default_variant.effective_price }}{% else %}{{ product.effective_price }}{% endif %}</span>
                 {% if product.discount_price %}
                     <span class="fk-pdp-mrp">₹{{ product.price }}</span>
                     {% if product.discount_percentage > 0 %}
@@ -144,6 +163,31 @@
                     {% endif %}
                 {% endif %}
             </div>
+
+            {% if active_variants %}
+            <div class="ud-variant-box" aria-label="Choose product option">
+                <div class="ud-variant-head">
+                    <span>
+                        Option: <strong id="dkPdpSelectedVariant">{{ default_variant.label }}</strong>
+                    </span>
+                    <span id="dkPdpSku" class="mono ud-variant-sku">SKU: {{ default_variant.sku }}</span>
+                </div>
+                <div class="ud-variant-grid" role="group" aria-label="Available options">
+                    {% for v in active_variants %}
+                        <button
+                            type="button"
+                            class="ud-variant-pill {% if default_variant and v.id == default_variant.id %}is-selected{% endif %} {% if not v.is_in_stock %}is-oos{% endif %}"
+                            data-variant-option="{{ v.id }}"
+                            aria-pressed="{% if default_variant and v.id == default_variant.id %}true{% else %}false{% endif %}"
+                            {% if not v.is_in_stock %}disabled title="Out of stock"{% endif %}
+                        >
+                            <span>{{ v.label }}</span>
+                            {% if not v.is_in_stock %}<small>Sold out</small>{% endif %}
+                        </button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
 
             <div class="fk-offers-box">
                 <div style="font-size: 14px; font-weight: 700; margin-bottom: 10px;">Available Offers &amp; Services</div>
@@ -276,8 +320,22 @@
                 <p class="ud-section-sub">Shoppers who bought {{ product.name|truncatechars:42 }} also paired these items</p>
             </div>
         </div>
-        <div class="ud-product-grid">
+        <div class="ud-product-grid ud-hscroll-mobile">
             {% for item in frequently_bought_products %}
+                {% include 'store/partials/_product_card.html' with item=item %}
+            {% endfor %}
+        </div>
+    </section>
+    {% elif pair_with_products %}
+    <section class="ud-section" aria-label="Pair it with">
+        <div class="ud-section-head">
+            <div>
+                <h2 class="ud-section-title">Pair It <span>With</span></h2>
+                <p class="ud-section-sub">Smart cross-category pairings matched to {{ product.category.name }} and your price range</p>
+            </div>
+        </div>
+        <div class="ud-product-grid ud-hscroll-mobile">
+            {% for item in pair_with_products %}
                 {% include 'store/partials/_product_card.html' with item=item %}
             {% endfor %}
         </div>
@@ -293,7 +351,7 @@
             </div>
             <a href="{% url 'home' %}?category={{ product.category.slug }}#catalog" class="ud-view-all">View All</a>
         </div>
-        <div class="ud-product-grid">
+        <div class="ud-product-grid ud-hscroll-mobile">
             {% for item in similar_products %}
                 {% include 'store/partials/_product_card.html' with item=item %}
             {% endfor %}
@@ -327,4 +385,5 @@
 </dialog>
 
 {{ gallery_images|json_script:"pdp-gallery-json" }}
+{{ variants_json|json_script:"pdp-variants-json" }}
 {% endblock %}

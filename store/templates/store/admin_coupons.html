@@ -1,0 +1,180 @@
+{% extends 'store/admin_base.html' %}
+
+{% block title %}Promo Codes &amp; Coupons — DesiKart Studio{% endblock %}
+{% block page_heading %}Promo Codes &amp; Coupons{% endblock %}
+
+{% block admin_content %}
+<section class="dk-kpi-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));" aria-label="Coupon metrics">
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Total Promo Codes</span>
+            <span class="dk-kpi-icon is-cobalt" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ coupons|length }}</span>
+        <span class="dk-kpi-meta">Configured in store</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Active &amp; Redeemable</span>
+            <span class="dk-kpi-icon is-green" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ active_coupons_count }}</span>
+        <span class="dk-kpi-meta">Shown as offers on Cart</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Total Redemptions</span>
+            <span class="dk-kpi-icon is-gold" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ total_redemptions }}</span>
+        <span class="dk-kpi-meta">Completed order uses</span>
+    </div>
+</section>
+
+<div class="dk-form-grid">
+    <section class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <h2 class="dk-admin-card-title">Configured Coupons ({{ coupons|length }})</h2>
+        </div>
+
+        <div class="dk-table-wrap" tabindex="0" role="region" aria-label="Coupons table">
+            <table class="dk-table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Discount</th>
+                        <th>Min Order</th>
+                        <th>Usage</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in coupons %}
+                    <tr>
+                        <td data-label="Code">
+                            <strong class="mono" style="font-size: 14px;">{{ c.code }}</strong>
+                            {% if c.description %}
+                                <div style="font-size: 12px; color: var(--ink-muted);">{{ c.description }}</div>
+                            {% endif %}
+                        </td>
+                        <td data-label="Discount" class="mono" style="font-weight: 600;">
+                            {% if c.discount_type == 'percent' %}
+                                {{ c.discount_value|floatformat:0 }}% OFF
+                                {% if c.max_discount_amount %}<div style="font-size: 11px; color: var(--ink-muted);">Up to ₹{{ c.max_discount_amount }}</div>{% endif %}
+                            {% else %}
+                                ₹{{ c.discount_value|floatformat:0 }} OFF
+                            {% endif %}
+                        </td>
+                        <td data-label="Min Order" class="mono">₹{{ c.min_order_amount|floatformat:0 }}</td>
+                        <td data-label="Usage" class="mono">
+                            {{ c.used_count }}{% if c.max_uses %} / {{ c.max_uses }}{% else %} / &infin;{% endif %}
+                        </td>
+                        <td data-label="Status">
+                            <form method="POST" action="{% url 'admin_coupon_toggle' c.id %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <button
+                                    type="submit"
+                                    class="dk-badge {% if c.is_currently_valid %}dk-badge-success{% elif not c.is_active %}dk-badge-neutral{% else %}dk-badge-warning{% endif %}"
+                                    style="border: none; cursor: pointer;"
+                                    title="Click to activate/pause coupon"
+                                >
+                                    <span class="dk-badge-dot"></span>
+                                    {% if c.is_currently_valid %}Active{% elif not c.is_active %}Paused{% else %}Expired / Full{% endif %}
+                                </button>
+                            </form>
+                        </td>
+                        <td data-label="Actions">
+                            <form
+                                method="POST"
+                                action="{% url 'admin_coupon_delete' c.id %}"
+                                style="margin: 0;"
+                                data-confirm-title="Delete promo code"
+                                data-confirm-message="Delete promo code '{{ c.code }}'? Past orders keep their recorded discount."
+                                data-confirm-label="Delete"
+                            >
+                                {% csrf_token %}
+                                <button type="submit" class="dk-btn dk-btn-danger dk-btn-sm">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--ink-muted);">No promo codes created yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <h2 class="dk-admin-card-title">Create Promo Code</h2>
+        </div>
+
+        <form method="POST">
+            {% csrf_token %}
+            <div class="dk-field">
+                <label for="{{ form.code.id_for_label }}" class="dk-label">Code</label>
+                {{ form.code }}
+                {% for err in form.code.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+            </div>
+
+            <div class="dk-field">
+                <label for="{{ form.description.id_for_label }}" class="dk-label">Offer summary</label>
+                {{ form.description }}
+            </div>
+
+            <div class="dk-form-row-2">
+                <div class="dk-field">
+                    <label for="{{ form.discount_type.id_for_label }}" class="dk-label">Discount type</label>
+                    {{ form.discount_type }}
+                </div>
+                <div class="dk-field">
+                    <label for="{{ form.discount_value.id_for_label }}" class="dk-label">Value (% or ₹)</label>
+                    {{ form.discount_value }}
+                    {% for err in form.discount_value.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                </div>
+            </div>
+
+            <div class="dk-form-row-2">
+                <div class="dk-field">
+                    <label for="{{ form.min_order_amount.id_for_label }}" class="dk-label">Min order (₹)</label>
+                    {{ form.min_order_amount }}
+                </div>
+                <div class="dk-field">
+                    <label for="{{ form.max_discount_amount.id_for_label }}" class="dk-label">Max cap (₹, opt.)</label>
+                    {{ form.max_discount_amount }}
+                </div>
+            </div>
+
+            <div class="dk-form-row-2">
+                <div class="dk-field">
+                    <label for="{{ form.max_uses.id_for_label }}" class="dk-label">Max uses (opt.)</label>
+                    {{ form.max_uses }}
+                </div>
+                <div class="dk-field">
+                    <label for="{{ form.valid_until.id_for_label }}" class="dk-label">Expires at (opt.)</label>
+                    {{ form.valid_until }}
+                </div>
+            </div>
+
+            <div class="dk-field" style="flex-direction: row; align-items: center; gap: 10px;">
+                {{ form.is_active }}
+                <label for="{{ form.is_active.id_for_label }}" class="dk-label" style="margin: 0; color: var(--ink-primary);">Active immediately</label>
+            </div>
+
+            <button type="submit" class="dk-btn dk-btn-primary">Create Promo Code</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

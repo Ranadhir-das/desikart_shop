@@ -3,6 +3,10 @@
 {% block title %}Customers Directory — DesiKart Studio{% endblock %}
 {% block page_heading %}Customer Directory{% endblock %}
 
+{% block topbar_actions %}
+<a href="{% url 'admin_customers_export_csv' %}" class="dk-btn dk-btn-secondary dk-btn-sm">Export CSV</a>
+{% endblock %}
+
 {% block admin_content %}
 <section class="dk-kpi-grid" aria-label="Customer metrics">
     <div class="dk-kpi-card">
@@ -85,6 +89,7 @@
                     <th style="text-align: right;">Lifetime Spend</th>
                     <th style="text-align: right;">Reviews</th>
                     <th>Joined</th>
+                    <th>Admin Controls</th>
                 </tr>
             </thead>
             <tbody>
@@ -98,6 +103,9 @@
                                     {{ c.get_full_name|default:c.username }}
                                     {% if c.is_staff %}
                                         <span class="dk-badge dk-badge-info" style="margin-left: 4px;">Staff</span>
+                                    {% endif %}
+                                    {% if not c.is_active %}
+                                        <span class="dk-badge dk-badge-danger" style="margin-left: 4px;">Suspended</span>
                                     {% endif %}
                                 </div>
                                 <div class="mono" style="font-size: 12px; color: var(--ink-muted);">@{{ c.username }}</div>
@@ -115,11 +123,47 @@
                             <div style="font-size: 12px; color: var(--ink-muted);">No saved address yet</div>
                         {% endif %}
                     </td>
-                    <td data-label="Orders" class="mono" style="text-align: right; font-weight: 600;">{{ c.order_count }}</td>
+                    <td data-label="Orders" class="mono" style="text-align: right; font-weight: 600;">
+                        <a href="{% url 'admin_orders_dashboard' %}?q={{ c.username|urlencode }}" style="color: var(--dk-cobalt); font-weight: 700;">{{ c.order_count }}</a>
+                    </td>
                     <td data-label="Lifetime Spend" class="mono" style="text-align: right; font-weight: 700;">₹{{ c.total_spent }}</td>
                     <td data-label="Reviews" class="mono" style="text-align: right;">{{ c.review_count }}</td>
                     <td data-label="Joined" style="font-size: 12.5px; color: var(--ink-muted); white-space: nowrap;">
                         {{ c.date_joined|date:"d M Y" }}
+                    </td>
+                    <td data-label="Controls">
+                        {% if c.id != request.user.id %}
+                        <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <form
+                                method="POST"
+                                action="{% url 'admin_customer_toggle_staff' c.id %}"
+                                style="margin: 0;"
+                                data-confirm-title="{% if c.is_staff %}Revoke Staff Role{% else %}Grant Staff Access{% endif %}"
+                                data-confirm-message="{% if c.is_staff %}Remove Admin Studio access from @{{ c.username }}?{% else %}Grant @{{ c.username }} Admin Studio staff permissions?{% endif %}"
+                                data-confirm-label="{% if c.is_staff %}Revoke{% else %}Grant{% endif %}"
+                            >
+                                {% csrf_token %}
+                                <button type="submit" class="dk-btn dk-btn-secondary dk-btn-sm">
+                                    {% if c.is_staff %}Demote{% else %}Make Staff{% endif %}
+                                </button>
+                            </form>
+                            <form
+                                method="POST"
+                                action="{% url 'admin_customer_toggle_active' c.id %}"
+                                style="margin: 0;"
+                                data-confirm-title="{% if c.is_active %}Suspend Account{% else %}Reactivate Account{% endif %}"
+                                data-confirm-message="{% if c.is_active %}Suspend @{{ c.username }} from signing in?{% else %}Reactivate @{{ c.username }}?{% endif %}"
+                                data-confirm-label="{% if c.is_active %}Suspend{% else %}Activate{% endif %}"
+                            >
+                                {% csrf_token %}
+                                <button type="submit" class="dk-btn {% if c.is_active %}dk-btn-danger{% else %}dk-btn-primary{% endif %} dk-btn-sm">
+                                    {% if c.is_active %}Suspend{% else %}Activate{% endif %}
+                                </button>
+                            </form>
+                        </div>
+                        {% else %}
+                            <span class="dk-badge dk-badge-neutral">You</span>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}

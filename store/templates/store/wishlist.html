@@ -1,0 +1,72 @@
+{% extends 'store/base.html' %}
+
+{% block title %}My Wishlist — DesiKart{% endblock %}
+
+{% block content %}
+<div class="ud-container">
+    <section class="ud-section" style="margin-top: 24px;">
+        <div class="ud-section-head">
+            <div>
+                <h1 class="ud-section-title">My <span>Wishlist</span> ({{ wishlist_products|length }})</h1>
+                <p class="ud-section-sub">Saved items automatically receive instant HTML email alerts whenever their price drops.</p>
+            </div>
+            <a href="{% url 'home' %}" class="dk-btn dk-btn-secondary dk-btn-sm">Continue Shopping</a>
+        </div>
+
+        {% if wishlist_products %}
+            <div class="ud-product-grid">
+                {% for item in wishlist_products %}
+                <article class="ud-card" style="border: 1px solid var(--hairline); padding: 14px;">
+                    <div class="ud-card-frame-wrap">
+                        <a href="{% url 'product_detail' item.id %}" class="ud-card-frame ud-wish-card-frame">
+                            {% if item.discount_percentage > 0 %}
+                                <span class="ud-card-corner-badge">{{ item.discount_percentage }}% OFF</span>
+                            {% endif %}
+                            {% if item.image %}
+                                <img src="{{ item.image.url }}" alt="{{ item.name }}" loading="lazy">
+                            {% endif %}
+                        </a>
+                    </div>
+
+                    <span class="fk-card-cat" style="margin-bottom: 4px;">{{ item.category.name }}</span>
+                    <a href="{% url 'product_detail' item.id %}">
+                        <h2 class="ud-card-title" style="min-height: 38px;">{{ item.name }}</h2>
+                    </a>
+
+                    <div class="fk-price-block" style="margin-bottom: 14px;">
+                        <span class="fk-price-now">₹{{ item.effective_price }}</span>
+                        {% if item.discount_price %}
+                            <span class="fk-price-mrp">₹{{ item.price }}</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="ud-wish-card-actions">
+                        <form method="POST" action="{% url 'move_wishlist_to_cart' item.id %}" style="margin: 0;">
+                            {% csrf_token %}
+                            <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm dk-btn-block" {% if not item.is_in_stock %}disabled{% endif %}>
+                                {% if item.is_in_stock %}Move to Cart{% else %}Out of Stock{% endif %}
+                            </button>
+                        </form>
+                        <form method="POST" action="{% url 'toggle_wishlist' item.id %}" style="margin: 0;">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{% url 'wishlist_detail' %}">
+                            <button type="submit" class="dk-btn dk-btn-secondary dk-btn-sm dk-btn-block" aria-label="Remove {{ item.name }} from wishlist">
+                                Remove
+                            </button>
+                        </form>
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="fk-white-card" style="text-align: center; padding: 64px 24px;">
+                <h2 style="font-family: var(--font-display); font-size: 20px; font-weight: 800; margin: 0 0 8px;">Your wishlist is empty</h2>
+                <p style="font-size: 14px; color: var(--ink-muted); margin: 0 0 22px;">
+                    Tap the heart icon on any product to save it here and get automatic price-drop email alerts.
+                </p>
+                <a href="{% url 'home' %}" class="dk-btn dk-btn-primary dk-btn-lg">Discover Products</a>
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

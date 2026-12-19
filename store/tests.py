@@ -3,10 +3,12 @@ import io
 import shutil
 import tempfile
 import time
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
@@ -14,16 +16,22 @@ from django.urls import reverse
 from PIL import Image
 
 from store.evaluation import evaluate_all_algorithms
+from store.forms import validate_uploaded_image
 from store.models import (
+    AdminNotification,
     Cart,
     CartItem,
     Category,
+    Coupon,
     CustomerProfile,
     Order,
     OrderItem,
     Product,
-    ProductImage,
+    ProductInteraction,
+    ProductVariant,
     Review,
+    SavedAddress,
+    WishlistItem,
 )
 from store.services.auth_service import (
     SESSION_OTP_ATTEMPTS_KEY,
@@ -31,10 +39,13 @@ from store.services.auth_service import (
 )
 from store.services.recommendations import (
     get_budget_based_recommendations,
+    get_cart_recommendations,
     get_collaborative_recommendations,
+    get_complementary_pairings,
     get_content_based_recommendations,
     get_frequently_bought_together,
     get_hybrid_recommendations,
+    get_user_budget_profile,
 )
 
 
@@ -126,6 +137,9 @@ class ModelIntegrityTests(StoreTestMixin, TestCase):
 
 @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class AuthAndOTPFlowTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
     def test_legacy_register_redirects_to_otp_signup(self):
         response = self.client.get(reverse('register'))
         self.assertRedirects(response, reverse('send_signup_otp'))
@@ -504,7 +518,9 @@ class StorefrontSmokeTests(StoreTestMixin, TestCase):
             reverse('admin_categories_manage'),
             reverse('admin_customers_list'),
             reverse('admin_reviews_list'),
+            reverse('admin_coupons_manage'),
             reverse('admin_recommendations_analytics'),
+            reverse('wishlist_detail'),
         ]:
             res = self.client.get(url)
             self.assertEqual(res.status_code, 200, f'Failed to render {url}')
@@ -568,24 +584,31 @@ class MultiImageGalleryAndEnhancedFlowTests(StoreTestMixin, TestCase):
         self.assertEqual([p.name for p in res_above_1000.context['products']], ['Linen Overshirt'])
 
     def test_ajax_cart_drawer_and_quantity_buy_now_and_customer_cancel(self):
-        # Anonymous cart summary returns authenticated=False
+        # Anonymous cart summary returns authenticated=False with empty guest cart
         anon = self.client.get(reverse('cart_summary_json'))
         self.assertEqual(anon.status_code, 200)
         self.assertFalse(anon.json()['authenticated'])
+        self.assertEqual(anon.json()['cart_count'], 0)
 
-        # Anonymous AJAX add-to-cart returns 401 JSON
-        unauth_add = self.client.post(
+        # Anonymous AJAX add-to-cart populates guest session cart (200 OK!)
+        guest_add = self.client.post(
             reverse('add_to_cart', args=[self.p_cheap.id]),
-            {'quantity': 2},
+            {'quantity': 1},
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
         )
-        self.assertEqual(unauth_add.status_code, 401)
+        self.assertEqual(guest_add.status_code, 200)
+        self.assertEqual(guest_add.json()['cart_count'], 1)
+        self.assertEqual(self.client.get(reverse('cart_detail')).status_code, 200)
 
-        # Authenticated AJAX add + drawer summary + increment
-        self.client.force_login(self.shopper)
+        # Logging in automatically merges guest session cart into DB Cart!
+        self.client.login(username='flowbuyer', password='StrongPassword123!')
+        merged_item = CartItem.objects.get(cart__user=self.shopper, product=self.p_cheap)
+        self.assertEqual(merged_item.quantity, 1)
+
+        # Authenticated AJAX add increments DB cart to 2
         add_res = self.client.post(
             reverse('add_to_cart', args=[self.p_cheap.id]),
-            {'quantity': 2},
+            {'quantity': 1},
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
         )
         self.assertEqual(add_res.status_code, 200)
@@ -1112,5 +1135,1019 @@ class AdminStudioOperationsTests(StoreTestMixin, TestCase):
         admin_res = self.client.get(reverse('admin_orders_dashboard'))
         self.assertContains(admin_res, 'favicon.svg')
         self.assertContains(admin_res, 'desikart-logo-dark.svg')
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class GuestCartWishlistAndCouponTests(StoreTestMixin, TestCase):
+    def setUp(self):
+        self.cat = self.create_category('Electronics')
+        self.p1 = self.create_product(
+            self.cat,
+            name='Studio Headphones',
+            price=Decimal('2000.00'),
+            discount_price=Decimal('1500.00'),
+            stock=5,
+        )
+        self.shopper = User.objects.create_user(
+            username='wishbuyer',
+            email='wishbuyer@example.com',
+            password='StrongPassword123!',
+            first_name='Kabir',
+        )
+        self.staff = User.objects.create_user(
+            username='couponadmin',
+            email='couponadmin@example.com',
+            password='StrongPassword123!',
+            is_staff=True,
+        )
+        self.coupon = Coupon.objects.create(
+            code='SAVE200',
+            description='Flat ₹200 off above ₹1000',
+            discount_type=Coupon.TYPE_FIXED,
+            discount_value=Decimal('200.00'),
+            min_order_amount=Decimal('1000.00'),
+            max_uses=2,
+            is_active=True,
+        )
+
+    def test_guest_cart_quantity_update_and_stock_cap_on_merge(self):
+        # Guest adds 3, increments to 4, decrements back to 3
+        self.client.post(
+            reverse('add_to_cart', args=[self.p1.id]),
+            {'quantity': 3},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        inc = self.client.post(
+            reverse('update_cart_quantity', args=[self.p1.id, 'increment']),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(inc.json()['cart_count'], 4)
+
+        # User already has 3 in DB cart; merging 4 caps safely at stock=5
+        cart = Cart.objects.create(user=self.shopper)
+        CartItem.objects.create(cart=cart, product=self.p1, quantity=3)
+        self.client.login(username='wishbuyer', password='StrongPassword123!')
+
+        db_item = CartItem.objects.get(cart=cart, product=self.p1)
+        self.assertEqual(db_item.quantity, 5)
+
+    def test_wishlist_toggle_price_drop_alert_and_move_to_cart(self):
+        # Guest AJAX toggle returns 401 with login_url
+        anon_toggle = self.client.post(
+            reverse('toggle_wishlist', args=[self.p1.id]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(anon_toggle.status_code, 401)
+
+        # Authenticated toggle saves item
+        self.client.force_login(self.shopper)
+        save_res = self.client.post(
+            reverse('toggle_wishlist', args=[self.p1.id]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(save_res.status_code, 200)
+        self.assertTrue(save_res.json()['wishlisted'])
+        self.assertEqual(save_res.json()['wishlist_count'], 1)
+
+        # Price drop alerts wishlisted user even when cart is empty!
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.p1.discount_price = Decimal('1199.00')
+            self.p1.save()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['wishbuyer@example.com'])
+
+        # Move from wishlist to cart removes wishlist item and populates CartItem
+        move_res = self.client.post(reverse('move_wishlist_to_cart', args=[self.p1.id]))
+        self.assertRedirects(move_res, reverse('wishlist_detail'))
+        self.assertEqual(WishlistItem.objects.filter(user=self.shopper).count(), 0)
+        self.assertEqual(CartItem.objects.filter(cart__user=self.shopper, product=self.p1).count(), 1)
+
+    def test_coupon_apply_atomic_checkout_cancel_restore_and_admin_crud(self):
+        self.client.force_login(self.shopper)
+        self.client.post(reverse('add_to_cart', args=[self.p1.id]))
+
+        # Apply valid promo code on cart
+        apply_res = self.client.post(reverse('apply_coupon'), {'code': 'save200'})
+        self.assertRedirects(apply_res, reverse('cart_detail'))
+
+        # Checkout applies ₹200 discount (1500 - 200 = 1300) and increments used_count
+        with self.captureOnCommitCallbacks(execute=True):
+            chk_res = self.client.post(
+                reverse('checkout'),
+                {
+                    'full_name': 'Kabir Roy',
+                    'phone_number': '9876543210',
+                    'shipping_address': '90 MG Road',
+                    'city': 'Kolkata',
+                    'pincode': '700001',
+                },
+            )
+        self.assertRedirects(chk_res, reverse('profile'))
+        order = Order.objects.get(user=self.shopper)
+        self.assertEqual(order.coupon_code, 'SAVE200')
+        self.assertEqual(order.discount_amount, Decimal('200.00'))
+        self.assertEqual(order.total_amount, Decimal('1300.00'))
+
+        self.coupon.refresh_from_db()
+        self.assertEqual(self.coupon.used_count, 1)
+
+        # Confirmation email includes promo discount line
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('SAVE200', mail.outbox[0].body)
+
+        # Cancelling Pending order restores coupon used_count back to 0!
+        self.client.post(reverse('cancel_my_order', args=[order.id]))
+        self.coupon.refresh_from_db()
+        self.assertEqual(self.coupon.used_count, 0)
+
+        # Admin Studio coupon creation, toggle, and delete
+        self.client.force_login(self.staff)
+        create_res = self.client.post(
+            reverse('admin_coupons_manage'),
+            {
+                'code': 'FLASH15',
+                'description': '15% off up to ₹300',
+                'discount_type': Coupon.TYPE_PERCENT,
+                'discount_value': '15.00',
+                'min_order_amount': '500.00',
+                'max_discount_amount': '300.00',
+                'is_active': 'on',
+            },
+        )
+        self.assertRedirects(create_res, reverse('admin_coupons_manage'))
+        created_coupon = Coupon.objects.get(code='FLASH15')
+        self.assertEqual(created_coupon.compute_discount(Decimal('1000.00')), Decimal('150.00'))
+
+        self.client.post(reverse('admin_coupon_toggle', args=[created_coupon.id]))
+        created_coupon.refresh_from_db()
+        self.assertFalse(created_coupon.is_active)
+
+        self.client.post(reverse('admin_coupon_delete', args=[created_coupon.id]))
+        self.assertFalse(Coupon.objects.filter(code='FLASH15').exists())
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class ProductVariantFlowTests(StoreTestMixin, TestCase):
+    def setUp(self):
+        cache.clear()
+        self.cat = self.create_category('Clothes')
+        self.product = self.create_product(
+            self.cat,
+            name='Handloom Linen Overshirt',
+            price=Decimal('1999.00'),
+            discount_price=Decimal('1499.00'),
+            stock=10,
+        )
+        self.v_med = ProductVariant.objects.create(
+            product=self.product,
+            size='M',
+            color='Navy',
+            stock=4,
+            is_active=True,
+        )
+        self.v_lrg = ProductVariant.objects.create(
+            product=self.product,
+            size='L',
+            color='Olive',
+            price_override=Decimal('1799.00'),
+            stock=3,
+            is_active=True,
+        )
+        self.v_oos = ProductVariant.objects.create(
+            product=self.product,
+            size='XL',
+            color='Charcoal',
+            stock=0,
+            is_active=True,
+        )
+        self.product.sync_stock_from_variants()
+
+        self.shopper = User.objects.create_user(
+            username='varbuyer',
+            email='varbuyer@example.com',
+            password='StrongPassword123!',
+            first_name='Meera',
+        )
+        self.staff = User.objects.create_user(
+            username='varstaff',
+            email='varstaff@example.com',
+            password='StrongPassword123!',
+            is_staff=True,
+        )
+
+    def test_variant_pdp_guest_cart_distinct_variants_and_merge(self):
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 7)
+        self.assertTrue(self.v_med.sku.startswith(f'DK{self.product.id}-'))
+        self.assertEqual(self.v_med.label, 'M · Navy')
+
+        # PDP renders variant selector and JSON payload
+        pdp = self.client.get(reverse('product_detail', args=[self.product.id]))
+        self.assertEqual(pdp.status_code, 200)
+        self.assertContains(pdp, 'pdp-variants-json')
+        self.assertContains(pdp, 'M · Navy')
+        self.assertContains(pdp, 'L · Olive')
+
+        # Guest adds two distinct variants of the same product
+        res1 = self.client.post(
+            reverse('add_to_cart', args=[self.product.id]),
+            {'quantity': 2, 'variant_id': self.v_med.id},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res1.status_code, 200)
+        res2 = self.client.post(
+            reverse('add_to_cart', args=[self.product.id]),
+            {'quantity': 1, 'variant_id': self.v_lrg.id},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res2.status_code, 200)
+        payload = res2.json()
+        self.assertEqual(payload['cart_count'], 3)
+        self.assertEqual(len(payload['items']), 2)
+        # 2 * 1499 + 1 * 1799 = 4797.00
+        self.assertEqual(payload['total_price'], '4797.00')
+
+        # Increment guest variant line via composite key "<product_id>-<variant_id>"
+        composite_key = f'{self.product.id}-{self.v_lrg.id}'
+        inc = self.client.post(
+            reverse('update_cart_quantity', args=[composite_key, 'increment']),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(inc.status_code, 200)
+        self.assertEqual(inc.json()['cart_count'], 4)
+
+        # Logging in auto-merges both variant lines cleanly into DB CartItems
+        self.client.login(username='varbuyer', password='StrongPassword123!')
+        db_items = list(
+            CartItem.objects.filter(cart__user=self.shopper)
+            .select_related('variant')
+            .order_by('variant_id')
+        )
+        self.assertEqual(len(db_items), 2)
+        by_vid = {item.variant_id: item.quantity for item in db_items}
+        self.assertEqual(by_vid[self.v_med.id], 2)
+        self.assertEqual(by_vid[self.v_lrg.id], 2)
+
+    def test_variant_atomic_checkout_buy_now_and_cancel_stock_sync(self):
+        self.client.force_login(self.shopper)
+        self.client.post(
+            reverse('add_to_cart', args=[self.product.id]),
+            {'quantity': 2, 'variant_id': self.v_med.id},
+        )
+
+        # Cart checkout deducts variant stock and syncs Product.stock
+        with self.captureOnCommitCallbacks(execute=True):
+            chk = self.client.post(
+                reverse('checkout'),
+                {
+                    'full_name': 'Meera Nair',
+                    'phone_number': '9876543210',
+                    'shipping_address': '21 Indiranagar',
+                    'city': 'Bengaluru',
+                    'pincode': '560038',
+                },
+            )
+        self.assertRedirects(chk, reverse('profile'))
+        order = Order.objects.filter(user=self.shopper).first()
+        order_item = order.items.first()
+        self.assertEqual(order_item.variant_id, self.v_med.id)
+        self.assertEqual(order_item.variant_label, 'M · Navy')
+        self.assertIn('(M · Navy)', order_item.display_name)
+
+        self.v_med.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(self.v_med.stock, 2)
+        self.assertEqual(self.product.stock, 5)
+
+        # Cancelling Pending order restores variant stock + Product.stock
+        self.client.post(reverse('cancel_my_order', args=[order.id]))
+        self.v_med.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(self.v_med.stock, 4)
+        self.assertEqual(self.product.stock, 7)
+
+        # Variant-aware Buy Now charges custom variant price_override (₹1799.00)
+        bn = self.client.get(
+            f"{reverse('buy_now', args=[self.product.id])}?qty=1&variant={self.v_lrg.id}"
+        )
+        self.assertRedirects(
+            bn,
+            f"{reverse('checkout')}?buy_now={self.product.id}&qty=1&variant={self.v_lrg.id}",
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            bn_post = self.client.post(
+                reverse('checkout'),
+                {
+                    'buy_now': self.product.id,
+                    'qty': 1,
+                    'variant': self.v_lrg.id,
+                    'full_name': 'Meera Nair',
+                    'phone_number': '9876543210',
+                    'shipping_address': '21 Indiranagar',
+                    'city': 'Bengaluru',
+                    'pincode': '560038',
+                },
+            )
+        self.assertRedirects(bn_post, reverse('profile'))
+        bn_order = Order.objects.filter(user=self.shopper).order_by('-id').first()
+        self.assertEqual(bn_order.total_amount, Decimal('1799.00'))
+        self.v_lrg.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(self.v_lrg.stock, 2)
+        self.assertEqual(self.product.stock, 6)
+
+    def test_admin_studio_variant_crud_and_stock_sync(self):
+        self.client.force_login(self.staff)
+        # Add new variant
+        add_res = self.client.post(
+            reverse('admin_product_variant_add', args=[self.product.id]),
+            {'size': 'S', 'color': 'Sand', 'stock': 6, 'is_active': 'on'},
+        )
+        self.assertRedirects(add_res, reverse('admin_product_edit', args=[self.product.id]))
+        new_var = ProductVariant.objects.get(product=self.product, size='S', color='Sand')
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 13)  # 4 + 3 + 0 + 6
+
+        # Restock +5
+        self.client.post(
+            reverse('admin_product_variant_restock', args=[self.product.id, new_var.id]),
+            {'delta': '5'},
+        )
+        new_var.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(new_var.stock, 11)
+        self.assertEqual(self.product.stock, 18)
+
+        # Pause variant excludes its stock from Product.stock
+        self.client.post(
+            reverse('admin_product_variant_toggle', args=[self.product.id, new_var.id])
+        )
+        new_var.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertFalse(new_var.is_active)
+        self.assertEqual(self.product.stock, 7)
+
+        # Delete variant
+        self.client.post(
+            reverse('admin_product_variant_delete', args=[self.product.id, new_var.id])
+        )
+        self.assertFalse(ProductVariant.objects.filter(pk=new_var.pk).exists())
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class SecurityHardeningTests(StoreTestMixin, TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            username='secuser',
+            email='secuser@example.com',
+            password='StrongPassword123!',
+        )
+
+    def test_login_rate_limiting_blocks_brute_force_and_isolates_clients(self):
+        for _ in range(10):
+            res = self.client.post(
+                reverse('user_login'),
+                {'username': 'secuser', 'password': 'WrongPassword!'},
+                REMOTE_ADDR='198.51.100.5',
+            )
+            self.assertEqual(res.status_code, 200)
+
+        # 11th attempt from same IP/account gets HTTP 429
+        blocked = self.client.post(
+            reverse('user_login'),
+            {'username': 'secuser', 'password': 'StrongPassword123!'},
+            REMOTE_ADDR='198.51.100.5',
+        )
+        self.assertEqual(blocked.status_code, 429)
+
+        # Legitimate login from a different IP still succeeds
+        ok = self.client.post(
+            reverse('user_login'),
+            {'username': 'secuser', 'password': 'StrongPassword123!'},
+            REMOTE_ADDR='203.0.113.42',
+        )
+        self.assertRedirects(ok, reverse('home'))
+
+    def test_otp_cache_cooldown_prevents_cookie_clear_bypass(self):
+        first = self.client.post(
+            reverse('send_signup_otp'),
+            {'email': 'cooldown-test@example.com'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+
+        # Attacker clears cookies/session and tries spamming the same email immediately
+        self.client.cookies.clear()
+        second = self.client.post(
+            reverse('send_signup_otp'),
+            {'email': 'cooldown-test@example.com'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(second.status_code, 400)
+        self.assertIn('Please wait', second.json()['message'])
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_contact_form_rate_limiting(self):
+        payload = {
+            'name': 'Riya Sharma',
+            'email': 'riya@example.com',
+            'subject': 'Order inquiry',
+            'message': 'Checking estimated delivery time for my recent order.',
+        }
+        for _ in range(5):
+            res = self.client.post(
+                reverse('contact_us'), payload, REMOTE_ADDR='198.51.100.99'
+            )
+            self.assertRedirects(res, reverse('contact_us'))
+
+        throttled = self.client.post(
+            reverse('contact_us'), payload, REMOTE_ADDR='198.51.100.99'
+        )
+        self.assertEqual(throttled.status_code, 429)
+
+    def test_image_validator_strips_exif_metadata_and_rejects_spoofed_files(self):
+        # Create JPEG carrying EXIF Artist + Software metadata
+        img = Image.new('RGB', (40, 40), (20, 90, 180))
+        exif = Image.Exif()
+        exif[0x013B] = 'Secret Photographer GPS'
+        exif[0x0131] = 'Camera Firmware 9.9'
+        buf = io.BytesIO()
+        img.save(buf, format='JPEG', exif=exif.tobytes())
+        raw_bytes = buf.getvalue()
+
+        # Verify source image really has EXIF before sanitization
+        with Image.open(io.BytesIO(raw_bytes)) as before:
+            self.assertGreater(len(before.getexif()), 0)
+
+        uploaded = SimpleUploadedFile('photo.jpg', raw_bytes, content_type='image/jpeg')
+        sanitized = validate_uploaded_image(uploaded)
+
+        with Image.open(sanitized) as after:
+            self.assertEqual(after.size, (40, 40))
+            self.assertEqual(len(after.getexif()), 0)
+
+        # Spoofed non-image payload with .jpg extension must raise ValidationError
+        spoofed = SimpleUploadedFile(
+            'evil.jpg', b'<html><script>alert(1)</script></html>', content_type='image/jpeg'
+        )
+        with self.assertRaises(ValidationError):
+            validate_uploaded_image(spoofed)
+
+
+class ProfileAccountHubAndLocationTests(StoreTestMixin, TestCase):
+    def setUp(self):
+        cache.clear()
+        self.cat = self.create_category('Electronics')
+        self.product = self.create_product(self.cat, name='Smart Desk Lamp', stock=5)
+        self.user = User.objects.create_user(
+            username='ranadhir_test',
+            email='ranadhir_test@example.com',
+            password='StrongPassword123!',
+            first_name='Ranadhir',
+        )
+
+    def test_multi_address_book_default_switch_edit_delete_and_checkout_sync(self):
+        self.client.force_login(self.user)
+
+        # Save Home address (becomes default automatically)
+        res_home = self.client.post(
+            reverse('update_profile_address'),
+            {
+                'label': SavedAddress.LABEL_HOME,
+                'full_name': 'Ranadhir Das',
+                'phone_number': '9876543210',
+                'shipping_address': '14 GT Road, Burnpur',
+                'city': 'Asansol',
+                'state': 'West Bengal',
+                'zip_code': '713301',
+                'latitude': '23.673945',
+                'longitude': '86.952395',
+                'is_default': 'on',
+            },
+        )
+        self.assertRedirects(res_home, reverse('profile'))
+        home_addr = SavedAddress.objects.get(user=self.user, label=SavedAddress.LABEL_HOME)
+        self.assertTrue(home_addr.is_default)
+        self.assertEqual(str(home_addr.latitude), '23.673945')
+
+        # Add secondary Work address (non-default)
+        res_work = self.client.post(
+            reverse('update_profile_address'),
+            {
+                'address_mode': 'new',
+                'label': SavedAddress.LABEL_WORK,
+                'full_name': 'Ranadhir Das',
+                'phone_number': '9876543211',
+                'alternate_phone': '9876543212',
+                'shipping_address': 'Tower B, Sector V, Salt Lake',
+                'city': 'Kolkata',
+                'state': 'West Bengal',
+                'zip_code': '700091',
+            },
+        )
+        self.assertRedirects(res_work, reverse('profile'))
+        self.assertEqual(SavedAddress.objects.filter(user=self.user).count(), 2)
+        work_addr = SavedAddress.objects.get(user=self.user, label=SavedAddress.LABEL_WORK)
+        self.assertFalse(work_addr.is_default)
+
+        # Switch default to Work -> mirrors into CustomerProfile + Checkout picker
+        self.client.post(reverse('set_default_address', args=[work_addr.id]))
+        home_addr.refresh_from_db()
+        work_addr.refresh_from_db()
+        self.assertFalse(home_addr.is_default)
+        self.assertTrue(work_addr.is_default)
+
+        profile = CustomerProfile.objects.get(user=self.user)
+        self.assertEqual(profile.city, 'Kolkata')
+        self.assertEqual(profile.zip_code, '700091')
+
+        # Checkout exposes both saved addresses for 1-click selection
+        self.client.post(reverse('add_to_cart', args=[self.product.id]))
+        chk = self.client.get(reverse('checkout'))
+        self.assertEqual(chk.status_code, 200)
+        self.assertEqual(len(chk.context['saved_addresses']), 2)
+        self.assertContains(chk, 'Quick Select Saved Address')
+
+        # Deleting current default promotes remaining Home address back to default
+        self.client.post(reverse('delete_profile_address', args=[work_addr.id]))
+        home_addr.refresh_from_db()
+        profile.refresh_from_db()
+        self.assertTrue(home_addr.is_default)
+        self.assertEqual(profile.city, 'Asansol')
+        self.assertEqual(profile.zip_code, '713301')
+
+    def test_save_current_location_and_mocked_pincode_and_reverse_geocode_apis(self):
+        self.client.force_login(self.user)
+
+        # Mocked India Post Pincode lookup
+        fake_pin_response = [
+            {
+                'Status': 'Success',
+                'PostOffice': [
+                    {
+                        'Name': 'Asansol H.O',
+                        'District': 'Paschim Bardhaman',
+                        'Block': 'Asansol',
+                        'State': 'West Bengal',
+                    }
+                ],
+            }
+        ]
+        with patch('store.services.location_service._fetch_json', return_value=fake_pin_response):
+            pin_res = self.client.get(reverse('pincode_lookup_api', args=['713301']))
+        self.assertEqual(pin_res.status_code, 200)
+        pin_json = pin_res.json()
+        self.assertEqual(pin_json['status'], 'success')
+        self.assertEqual(pin_json['state'], 'West Bengal')
+        self.assertTrue(pin_json['serviceable'])
+
+        # Invalid pincode rejected cleanly
+        bad_pin = self.client.get(reverse('pincode_lookup_api', args=['000123']))
+        self.assertEqual(bad_pin.status_code, 400)
+
+        # Mocked Nominatim GPS reverse geocode
+        fake_geo_response = {
+            'display_name': 'GT Road, Asansol, West Bengal, 713301, India',
+            'address': {
+                'road': 'GT Road',
+                'suburb': 'Burnpur',
+                'city': 'Asansol',
+                'state': 'West Bengal',
+                'postcode': '713301',
+            },
+        }
+        with patch('store.services.location_service._fetch_json', return_value=fake_geo_response):
+            geo_res = self.client.get(
+                f"{reverse('reverse_geocode_api')}?lat=23.6739&lon=86.9524"
+            )
+        self.assertEqual(geo_res.status_code, 200)
+        geo_json = geo_res.json()
+        self.assertEqual(geo_json['city'], 'Asansol')
+        self.assertEqual(geo_json['pincode'], '713301')
+        self.assertIn('GT Road', geo_json['street_address'])
+
+        # Save detected live location via AJAX -> updates CustomerProfile & navbar context
+        save_res = self.client.post(
+            reverse('save_current_location'),
+            {
+                'city': 'Asansol',
+                'state': 'West Bengal',
+                'zip_code': '713301',
+                'location_label': 'Burnpur, Asansol',
+                'latitude': '23.673900',
+                'longitude': '86.952400',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(save_res.status_code, 200)
+        self.assertEqual(save_res.json()['status'], 'success')
+        profile = CustomerProfile.objects.get(user=self.user)
+        self.assertEqual(profile.city, 'Asansol')
+        self.assertEqual(profile.zip_code, '713301')
+        self.assertTrue(profile.has_coordinates)
+
+        prof_page = self.client.get(f"{reverse('profile')}?section=addresses")
+        self.assertContains(prof_page, 'Deliver to <strong>Asansol 713301</strong>')
+        self.assertContains(prof_page, 'Asansol, West Bengal')
+        self.assertContains(prof_page, 'Use current location')
+
+        # Verify all dedicated profile sections render cleanly with HTTP 200
+        for sec in ('overview', 'addresses', 'orders', 'wishlist', 'reviews', 'security'):
+            sec_res = self.client.get(f"{reverse('profile')}?section={sec}")
+            self.assertEqual(sec_res.status_code, 200)
+
+    def test_profile_personal_details_and_password_change_keep_session_active(self):
+        self.client.force_login(self.user)
+
+        acc_res = self.client.post(
+            reverse('update_profile_account'),
+            {'full_name': 'Ranadhir Kumar Das', 'phone_number': '9830011223'},
+        )
+        self.assertEqual(acc_res.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, 'Ranadhir')
+        self.assertEqual(self.user.last_name, 'Kumar Das')
+
+        pw_res = self.client.post(
+            reverse('change_profile_password'),
+            {
+                'old_password': 'StrongPassword123!',
+                'new_password1': 'EvenStrongerPass456!',
+                'new_password2': 'EvenStrongerPass456!',
+            },
+        )
+        self.assertEqual(pw_res.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('EvenStrongerPass456!'))
+        # User stays authenticated on profile after password change
+        still_authed = self.client.get(reverse('profile'))
+        self.assertEqual(still_authed.status_code, 200)
+
+
+class UpgradedAIRecommendationEngineTests(StoreTestMixin, TestCase):
+    def setUp(self):
+        cache.clear()
+        self.cat_clothes = self.create_category('Clothes')
+        self.cat_footwear = self.create_category('Footwear')
+        self.cat_tech = self.create_category('Electronics')
+        self.cat_acc = self.create_category('Accessories')
+
+        self.p_shirt = self.create_product(
+            self.cat_clothes,
+            name='Pure Linen Casual Shirt',
+            description='Breathable indigo linen shirt for daily wear.',
+            price=Decimal('1499.00'),
+            discount_price=Decimal('999.00'),
+            stock=10,
+        )
+        self.p_shirt_oos = self.create_product(
+            self.cat_clothes,
+            name='Pure Linen Sold Out Shirt',
+            description='Breathable indigo linen shirt for daily wear.',
+            price=Decimal('1499.00'),
+            discount_price=Decimal('999.00'),
+            stock=0,
+        )
+        self.p_sneaker = self.create_product(
+            self.cat_footwear,
+            name='FeatherKnit Running Shoes',
+            description='Lightweight running sneakers for everyday walks.',
+            price=Decimal('1999.00'),
+            discount_price=Decimal('1299.00'),
+            stock=8,
+        )
+        self.p_budget_cap = self.create_product(
+            self.cat_acc,
+            name='Minimalist Leather Card Holder',
+            description='Compact RFID wallet everyday accessory.',
+            price=Decimal('699.00'),
+            discount_price=Decimal('399.00'),
+            stock=12,
+        )
+        self.p_premium_watch = self.create_product(
+            self.cat_tech,
+            name='Flagship AMOLED Pro Smartwatch',
+            description='High-end GPS smartwatch with sapphire display.',
+            price=Decimal('8999.00'),
+            discount_price=None,
+            stock=6,
+        )
+
+        self.u_main = User.objects.create_user(username='aimain', password='StrongPassword123!')
+        self.u_peer = User.objects.create_user(username='aipeer', password='StrongPassword123!')
+        self.u_hater = User.objects.create_user(username='aihater', password='StrongPassword123!')
+        self.staff = User.objects.create_user(
+            username='aistaff', password='StrongPassword123!', is_staff=True
+        )
+
+    def test_recommenders_exclude_out_of_stock_and_penalize_one_star_reviews(self):
+        # Content-based must skip p_shirt_oos even though its text is near-identical to p_shirt
+        similar = get_content_based_recommendations(self.p_shirt, num_recommendations=4)
+        self.assertNotIn(self.p_shirt_oos.id, [p.id for p in similar])
+        self.assertTrue(all(getattr(p, 'rec_reason', '') for p in similar))
+
+        # u_main & u_peer both loved p_shirt (5★); u_peer loved p_sneaker (5★) but hated p_premium_watch (1★)
+        Review.objects.create(user=self.u_main, product=self.p_shirt, stars=5)
+        Review.objects.create(user=self.u_peer, product=self.p_shirt, stars=5)
+        Review.objects.create(user=self.u_peer, product=self.p_sneaker, stars=5)
+        Review.objects.create(user=self.u_peer, product=self.p_premium_watch, stars=1)
+
+        # u_hater hated p_shirt (1★) and loved p_budget_cap (5★) -> opposite taste should not dominate
+        Review.objects.create(user=self.u_hater, product=self.p_shirt, stars=1)
+        Review.objects.create(user=self.u_hater, product=self.p_budget_cap, stars=5)
+
+        collab = get_collaborative_recommendations(self.u_main, num_recommendations=3)
+        self.assertEqual(collab[0].id, self.p_sneaker.id)
+        self.assertNotIn(self.p_shirt_oos.id, [p.id for p in collab])
+
+    def test_view_tracking_drives_recently_viewed_and_budget_profile(self):
+        self.client.force_login(self.u_main)
+        res1 = self.client.get(reverse('product_detail', args=[self.p_shirt.id]))
+        self.assertEqual(res1.status_code, 200)
+        # No FBT orders exist yet -> PDP should show smart cross-category Pair It With shelf
+        self.assertContains(res1, 'Pair It <span>With</span>')
+
+        res2 = self.client.get(reverse('product_detail', args=[self.p_sneaker.id]))
+        self.assertEqual(res2.status_code, 200)
+
+        self.assertTrue(
+            ProductInteraction.objects.filter(user=self.u_main, product=self.p_shirt).exists()
+        )
+        self.assertEqual(
+            self.client.session.get('recently_viewed_products')[:2],
+            [self.p_sneaker.id, self.p_shirt.id],
+        )
+
+        # Budget profile now derives from browsing activity even with 0 orders
+        profile = get_user_budget_profile(user=self.u_main)
+        self.assertTrue(profile['has_personal_budget'])
+        self.assertEqual(profile['source'], 'activity')
+        self.assertGreater(profile['overall_budget'], 0)
+
+        # Home page displays Recently Viewed & interactive Budget Finder
+        home_res = self.client.get(reverse('home'))
+        self.assertEqual(home_res.status_code, 200)
+        self.assertContains(home_res, 'Recently <span>Viewed</span>')
+        self.assertContains(home_res, 'data-budget-finder')
+
+    def test_interactive_budget_api_enforces_price_cap_and_category_for_guests(self):
+        # Guest shopper hitting /api/recommendations/budget/?max_budget=500
+        api_url = reverse('budget_recommendations_api')
+        res = self.client.get(f'{api_url}?max_budget=500&limit=4')
+        self.assertEqual(res.status_code, 200)
+        payload = res.json()
+        self.assertEqual(payload['status'], 'ok')
+        self.assertGreaterEqual(payload['count'], 1)
+        for item in payload['items']:
+            self.assertLessEqual(Decimal(item['price']), Decimal('500.00'))
+            self.assertTrue(item['reason'])
+        self.assertIn('Minimalist Leather Card Holder', payload['rendered_html'])
+        self.assertNotIn('Flagship AMOLED Pro Smartwatch', payload['rendered_html'])
+
+        # Category + budget cap combination
+        cat_res = self.client.get(f'{api_url}?max_budget=1500&category={self.cat_footwear.slug}')
+        self.assertEqual(cat_res.status_code, 200)
+        cat_payload = cat_res.json()
+        self.assertEqual([i['id'] for i in cat_payload['items']], [self.p_sneaker.id])
+
+    def test_cart_coupon_unlock_upsells_and_admin_ai_inspector(self):
+        # Create valid coupon requiring ₹1,300 minimum order
+        Coupon.objects.create(
+            code='SAVE200',
+            description='Flat ₹200 off orders above ₹1,300',
+            discount_type=Coupon.TYPE_FIXED,
+            discount_value=Decimal('200.00'),
+            min_order_amount=Decimal('1300.00'),
+            is_active=True,
+        )
+        self.client.force_login(self.u_main)
+        # Add ₹999 shirt -> ₹301 short of SAVE200 -> ₹399 wallet closes the gap cleanly!
+        self.client.post(reverse('add_to_cart', args=[self.p_shirt.id]), {'quantity': '1'})
+        cart_res = self.client.get(reverse('cart_detail'))
+        self.assertEqual(cart_res.status_code, 200)
+        self.assertContains(cart_res, 'Unlock <span>SAVE200</span> Offer')
+        self.assertContains(cart_res, 'Unlocks SAVE200 offer')
+
+        # Complementary pairing never recommends same category or out-of-stock item
+        pairings = get_complementary_pairings(self.p_shirt, num_recommendations=4)
+        self.assertTrue(all(p.category_id != self.cat_clothes.id for p in pairings))
+        self.assertNotIn(self.p_shirt_oos.id, [p.id for p in pairings])
+
+        # Cart recommendations API helper returns in-stock picks
+        cart_recs = get_cart_recommendations([self.p_shirt], user=self.u_main, num_recommendations=3)
+        self.assertGreaterEqual(len(cart_recs), 1)
+        self.assertNotIn(self.p_shirt.id, [p.id for p in cart_recs])
+
+        # Evaluation suite includes Hit@4, NDCG@4, and signal breakdown
+        report = evaluate_all_algorithms(num_recommendations=4)
+        self.assertEqual(len(report['algorithms']), 5)
+        self.assertIn('signal_breakdown', report)
+        for row in report['algorithms']:
+            self.assertIn('hit_rate', row)
+            self.assertIn('ndcg', row)
+
+        # Admin Live Shopper & Budget Inspector renders cleanly
+        self.client.force_login(self.staff)
+        admin_res = self.client.get(
+            f"{reverse('admin_recommendations_analytics')}?preview_user={self.u_main.id}&preview_budget=1000"
+        )
+        self.assertEqual(admin_res.status_code, 200)
+        self.assertContains(admin_res, 'Live Shopper &amp; Budget Inspector')
+        self.assertContains(admin_res, 'Override Cap: ≤ ₹1000')
+
+
+class AdminStudioAnalyticsAndNotificationsTests(StoreTestMixin, TestCase):
+    def setUp(self):
+        cache.clear()
+        self.cat = self.create_category('Electronics')
+        self.p_healthy = self.create_product(
+            self.cat,
+            name='Studio ANC Headphones',
+            price=Decimal('2499.00'),
+            discount_price=Decimal('1999.00'),
+            stock=12,
+        )
+        self.p_low = self.create_product(
+            self.cat,
+            name='USB-C Fast Charger',
+            price=Decimal('999.00'),
+            discount_price=Decimal('799.00'),
+            stock=3,
+        )
+        self.buyer = User.objects.create_user(
+            username='analyticsbuyer', email='buyer@example.com', password='StrongPassword123!'
+        )
+        self.staff = User.objects.create_user(
+            username='studioadmin', email='admin@example.com', password='StrongPassword123!', is_staff=True
+        )
+
+    def test_admin_bell_notifications_signals_api_and_auto_resolve(self):
+        # Product created with stock=3 triggered low-stock notification automatically
+        self.assertTrue(
+            AdminNotification.objects.filter(
+                category=AdminNotification.CAT_INVENTORY,
+                related_product=self.p_low,
+                is_read=False,
+            ).exists()
+        )
+
+        # Dropping stock to 0 escalates to Out of Stock (danger)
+        self.p_low.stock = 0
+        self.p_low.save(update_fields=['stock'])
+        self.assertTrue(
+            AdminNotification.objects.filter(
+                category=AdminNotification.CAT_INVENTORY,
+                severity=AdminNotification.SEV_DANGER,
+                related_product=self.p_low,
+                is_read=False,
+            ).exists()
+        )
+
+        # Creating a new Order creates an unread New Order notification
+        order = Order.objects.create(
+            user=self.buyer,
+            full_name='Analytics Buyer',
+            phone_number='9876543210',
+            shipping_address='10 Park Street',
+            city='Kolkata',
+            pincode='700016',
+            total_amount=Decimal('1999.00'),
+        )
+        OrderItem.objects.create(order=order, product=self.p_healthy, quantity=1, price=Decimal('1999.00'))
+        self.assertTrue(
+            AdminNotification.objects.filter(
+                category=AdminNotification.CAT_ORDER,
+                related_order=order,
+                is_read=False,
+            ).exists()
+        )
+
+        # Non-staff cannot access notification API
+        self.client.force_login(self.buyer)
+        unauth = self.client.get(reverse('admin_notifications_api'))
+        self.assertEqual(unauth.status_code, 302)
+
+        # Staff receives live notification JSON payload
+        self.client.force_login(self.staff)
+        api_res = self.client.get(reverse('admin_notifications_api'))
+        self.assertEqual(api_res.status_code, 200)
+        payload = api_res.json()
+        self.assertEqual(payload['status'], 'ok')
+        self.assertGreaterEqual(payload['unread_count'], 2)
+        self.assertTrue(any(i['restock_url'] for i in payload['items']))
+
+        # Restocking p_low > 5 auto-resolves its stock notifications
+        self.p_low.stock = 15
+        self.p_low.save(update_fields=['stock'])
+        self.assertFalse(
+            AdminNotification.objects.filter(
+                category=AdminNotification.CAT_INVENTORY,
+                related_product=self.p_low,
+                is_read=False,
+            ).exists()
+        )
+
+        # Mark all read + clear read via AJAX
+        read_all = self.client.post(
+            reverse('admin_notifications_mark_all_read'),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(read_all.status_code, 200)
+        self.assertEqual(read_all.json()['unread_count'], 0)
+
+        clear_res = self.client.post(
+            reverse('admin_notifications_clear_read'),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(clear_res.status_code, 200)
+        self.assertGreaterEqual(clear_res.json()['deleted'], 1)
+
+    def test_analytics_reports_charts_exports_bulk_actions_and_customer_controls(self):
+        o1 = Order.objects.create(
+            user=self.buyer,
+            full_name='Buyer One',
+            phone_number='9876543210',
+            shipping_address='12 Salt Lake',
+            city='Kolkata',
+            pincode='700091',
+            total_amount=Decimal('1999.00'),
+        )
+        OrderItem.objects.create(order=o1, product=self.p_healthy, quantity=1, price=Decimal('1999.00'))
+        o2 = Order.objects.create(
+            user=self.buyer,
+            full_name='Buyer Two',
+            phone_number='9876543211',
+            shipping_address='45 MG Road',
+            city='Bengaluru',
+            pincode='560001',
+            total_amount=Decimal('799.00'),
+        )
+        OrderItem.objects.create(order=o2, product=self.p_low, quantity=1, price=Decimal('799.00'))
+
+        self.client.force_login(self.staff)
+
+        # Dashboard & dedicated Reports page render with full chart JSON payloads
+        for url_name in ('admin_orders_dashboard', 'admin_analytics_reports'):
+            res = self.client.get(reverse(url_name))
+            self.assertEqual(res.status_code, 200)
+            self.assertContains(res, 'admin-charts-payload-json')
+            self.assertContains(res, 'dkOrderStatusDonut')
+            self.assertContains(res, 'dkNotifBellBtn')
+
+        # All 3 new CSV reports download cleanly
+        for csv_name in ('admin_analytics_export_csv', 'admin_products_export_csv', 'admin_customers_export_csv'):
+            csv_res = self.client.get(reverse(csv_name))
+            self.assertEqual(csv_res.status_code, 200)
+            self.assertIn('text/csv', csv_res['Content-Type'])
+
+        # Bulk Order Status update moves both orders to Packed
+        bulk_res = self.client.post(
+            reverse('admin_orders_bulk_status'),
+            {'order_ids': [str(o1.id), str(o2.id)], 'bulk_status': Order.STATUS_PACKED},
+        )
+        self.assertRedirects(bulk_res, reverse('admin_orders_dashboard'))
+        o1.refresh_from_db()
+        o2.refresh_from_db()
+        self.assertEqual(o1.status, Order.STATUS_PACKED)
+        self.assertEqual(o2.status, Order.STATUS_PACKED)
+
+        # Bulk Restock Low Stock adds +10 to p_low
+        restock_res = self.client.post(
+            reverse('admin_products_bulk_restock'),
+            {'delta': '10', 'next': reverse('admin_products_list')},
+        )
+        self.assertRedirects(restock_res, reverse('admin_products_list'))
+        self.p_low.refresh_from_db()
+        self.assertEqual(self.p_low.stock, 13)
+
+        # Customer role & active toggles work for other users and protect self
+        self.client.post(reverse('admin_customer_toggle_staff', args=[self.buyer.id]))
+        self.buyer.refresh_from_db()
+        self.assertTrue(self.buyer.is_staff)
+
+        self.client.post(reverse('admin_customer_toggle_active', args=[self.buyer.id]))
+        self.buyer.refresh_from_db()
+        self.assertFalse(self.buyer.is_active)
+
+        # Admin cannot suspend or demote themselves
+        self.client.post(reverse('admin_customer_toggle_active', args=[self.staff.id]))
+        self.client.post(reverse('admin_customer_toggle_staff', args=[self.staff.id]))
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.is_active)
+        self.assertTrue(self.staff.is_staff)
+
+        # Global Admin Quick Search returns matching products & orders
+        search_res = self.client.get(f"{reverse('admin_global_search_api')}?q=Headphones")
+        self.assertEqual(search_res.status_code, 200)
+        self.assertTrue(
+            any('Studio ANC Headphones' in r['title'] for r in search_res.json()['results'])
+        )
+
+
+
+
 
 

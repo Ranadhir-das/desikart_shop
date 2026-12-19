@@ -6,11 +6,13 @@ import time
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils.text import slugify
 
 from store.models import CustomerProfile
+from store.services.rate_limit import check_rate_limit, record_rate_limit_hit
 
 _USERNAME_RE = re.compile(r'^[A-Za-z0-9_.+-]{3,30}$')
 
@@ -65,6 +67,14 @@ def issue_signup_otp(session, email):
         raise OTPServiceError('This email is already registered on Desi Kart. Please log in instead.')
 
     cooldown = getattr(settings, 'OTP_RESEND_COOLDOWN_SECONDS', 60)
+    allowed, retry_after = check_rate_limit(
+        'otp_email_cooldown', normalized_email, limit=1, window_seconds=cooldown
+    )
+    if not allowed:
+        raise OTPServiceError(
+            f'Please wait {retry_after} seconds before requesting another code.'
+        )
+
     now = time.time()
     last_sent = session.get(SESSION_OTP_SENT_AT_KEY)
     same_email = session.get(SESSION_EMAIL_KEY) == normalized_email
@@ -91,6 +101,7 @@ def issue_signup_otp(session, email):
         logger.exception('Failed to transmit signup OTP email.')
         raise OTPServiceError('Unable to send verification email right now. Please try again shortly.')
 
+    record_rate_limit_hit('otp_email_cooldown', normalized_email, window_seconds=cooldown)
     session[SESSION_EMAIL_KEY] = normalized_email
     session[SESSION_OTP_HASH_KEY] = make_password(otp)
     session[SESSION_OTP_EXPIRES_KEY] = now + expiry_seconds

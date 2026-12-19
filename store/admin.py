@@ -1,15 +1,21 @@
 from django.contrib import admin
 
 from .models import (
+    AdminNotification,
     Cart,
     CartItem,
     Category,
+    Coupon,
     CustomerProfile,
     Order,
     OrderItem,
     Product,
     ProductImage,
+    ProductInteraction,
+    ProductVariant,
     Review,
+    SavedAddress,
+    WishlistItem,
 )
 
 
@@ -26,6 +32,12 @@ class ProductImageInline(admin.TabularInline):
     fields = ['image', 'alt_text', 'sort_order']
 
 
+class ProductVariantInline(admin.TabularInline):
+    model = ProductVariant
+    extra = 1
+    fields = ['size', 'color', 'sku', 'price_override', 'stock', 'is_active']
+
+
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     list_display = ['name', 'category', 'price', 'discount_price', 'stock', 'is_available', 'updated_at']
@@ -33,7 +45,7 @@ class ProductAdmin(admin.ModelAdmin):
     list_editable = ['price', 'discount_price', 'stock', 'is_available']
     search_fields = ['name', 'slug', 'description']
     prepopulated_fields = {'slug': ('name',)}
-    inlines = [ProductImageInline]
+    inlines = [ProductVariantInline, ProductImageInline]
 
 
 class CartItemInline(admin.TabularInline):
@@ -78,3 +90,50 @@ class CustomerProfileAdmin(admin.ModelAdmin):
     list_display = ['user', 'phone_number', 'city', 'state', 'zip_code', 'updated_at']
     search_fields = ['user__username', 'user__email', 'phone_number', 'city', 'state', 'zip_code']
     readonly_fields = ['updated_at']
+
+
+@admin.register(SavedAddress)
+class SavedAddressAdmin(admin.ModelAdmin):
+    list_display = ['user', 'label', 'full_name', 'city', 'state', 'zip_code', 'is_default', 'updated_at']
+    list_filter = ['label', 'is_default', 'state']
+    search_fields = ['user__username', 'full_name', 'phone_number', 'city', 'zip_code', 'shipping_address']
+    readonly_fields = ['created_at', 'updated_at']
+
+
+@admin.register(WishlistItem)
+class WishlistItemAdmin(admin.ModelAdmin):
+    list_display = ['user', 'product', 'created_at']
+    search_fields = ['user__username', 'product__name']
+    readonly_fields = ['created_at']
+
+
+@admin.register(ProductInteraction)
+class ProductInteractionAdmin(admin.ModelAdmin):
+    list_display = ['user', 'product', 'view_count', 'last_viewed_at']
+    search_fields = ['user__username', 'product__name']
+    readonly_fields = ['first_viewed_at', 'last_viewed_at']
+
+
+@admin.register(AdminNotification)
+class AdminNotificationAdmin(admin.ModelAdmin):
+    list_display = ['title', 'category', 'severity', 'is_read', 'created_at']
+    list_filter = ['category', 'severity', 'is_read']
+    search_fields = ['title', 'message', 'dedupe_key']
+    readonly_fields = ['created_at']
+
+
+@admin.register(Coupon)
+class CouponAdmin(admin.ModelAdmin):
+    list_display = [
+        'code',
+        'discount_type',
+        'discount_value',
+        'min_order_amount',
+        'used_count',
+        'max_uses',
+        'is_active',
+        'valid_until',
+    ]
+    list_filter = ['discount_type', 'is_active']
+    search_fields = ['code', 'description']
+    readonly_fields = ['used_count', 'created_at']

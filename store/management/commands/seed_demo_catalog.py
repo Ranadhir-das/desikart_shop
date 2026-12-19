@@ -4,7 +4,15 @@ from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from store.models import Category, CustomerProfile, Order, OrderItem, Product, ProductImage, Review
+from store.models import (
+    Category,
+    Coupon,
+    CustomerProfile,
+    Product,
+    ProductImage,
+    ProductVariant,
+    Review,
+)
 
 
 class Command(BaseCommand):
@@ -558,9 +566,68 @@ class Command(BaseCommand):
                     defaults={'stars': stars, 'review_text': text},
                 )
 
+            # Seed realistic Size / Color variants for Clothes and Footwear products
+            variant_templates = []
+            if spec['category'] == 'clothes':
+                variant_templates = [
+                    ('S', '', max(2, spec['stock'] // 5)),
+                    ('M', '', max(3, spec['stock'] // 3)),
+                    ('L', '', max(3, spec['stock'] // 3)),
+                    ('XL', '', max(2, spec['stock'] // 4)),
+                ]
+            elif spec['category'] == 'footwear':
+                variant_templates = [
+                    ('UK 7', '', max(1, spec['stock'] // 4)),
+                    ('UK 8', '', max(2, spec['stock'] // 3)),
+                    ('UK 9', '', max(2, spec['stock'] // 3)),
+                    ('UK 10', '', max(1, spec['stock'] // 4)),
+                ]
+
+            if variant_templates:
+                for size_val, color_val, var_stock in variant_templates:
+                    ProductVariant.objects.get_or_create(
+                        product=product,
+                        size=size_val,
+                        color=color_val,
+                        defaults={'stock': var_stock, 'is_active': True},
+                    )
+                product.sync_stock_from_variants()
+
+        # Seed idempotent demo promo codes so shoppers can test Cart & Checkout discounts right away
+        for code, desc, dtype, dval, min_amt, max_cap in [
+            (
+                'WELCOME10',
+                '10% off (up to ₹500) on orders above ₹499',
+                Coupon.TYPE_PERCENT,
+                Decimal('10.00'),
+                Decimal('499.00'),
+                Decimal('500.00'),
+            ),
+            (
+                'DESI200',
+                'Flat ₹200 off on orders above ₹1,499',
+                Coupon.TYPE_FIXED,
+                Decimal('200.00'),
+                Decimal('1499.00'),
+                None,
+            ),
+        ]:
+            Coupon.objects.get_or_create(
+                code=code,
+                defaults={
+                    'description': desc,
+                    'discount_type': dtype,
+                    'discount_value': dval,
+                    'min_order_amount': min_amt,
+                    'max_discount_amount': max_cap,
+                    'is_active': True,
+                },
+            )
+
         self.stdout.write(
             self.style.SUCCESS(
                 f'Seeded catalog: {len(cat_map)} categories, {created_count} new products, '
-                f'{updated_count} updated products (total products: {Product.objects.count()}).'
+                f'{updated_count} updated products (total products: {Product.objects.count()}, '
+                f'variants: {ProductVariant.objects.count()}, coupons: {Coupon.objects.count()}).'
             )
         )

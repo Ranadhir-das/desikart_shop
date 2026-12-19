@@ -6,7 +6,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
 
-from store.models import CartItem, Order, Product
+from store.models import CartItem, Order, Product, WishlistItem
 
 logger = logging.getLogger(__name__)
 
@@ -109,10 +109,27 @@ def send_price_drop_email(product_or_id, old_price=None):
         .select_related('cart__user')
         .only('id', 'cart__user__email', 'cart__user__first_name', 'cart__user__username')
     )
+    wishlist_items = (
+        WishlistItem.objects.filter(product_id=product.id)
+        .select_related('user')
+        .only('id', 'user__email', 'user__first_name', 'user__username')
+    )
 
     recipients = {}
     for item in cart_items:
         user = item.cart.user
+        email = (user.email or '').strip()
+        if not email:
+            continue
+        key = email.lower()
+        if key not in recipients:
+            recipients[key] = (
+                email,
+                user.get_full_name().strip() or user.first_name or user.username,
+            )
+
+    for w_item in wishlist_items:
+        user = w_item.user
         email = (user.email or '').strip()
         if not email:
             continue
@@ -235,10 +252,16 @@ def send_order_status_email(order_or_id):
         f'- {item.display_name} x{item.quantity}: Rs. {item.subtotal:.2f}'
         for item in items
     )
+    discount_line = (
+        f'Promo Discount ({order.coupon_code}): -Rs. {order.discount_amount:.2f}\n'
+        if order.discount_amount and order.discount_amount > 0
+        else ''
+    )
     text_body = (
         f'Hi {order.full_name},\n\n'
         f'{cfg["headline"]} (Order #{order.id} - Status: {order.status})\n\n'
         f'Items:\n{item_lines}\n\n'
+        f'{discount_line}'
         f'Total: Rs. {order.total_amount:.2f}\n'
         f'Delivery Address: {order.shipping_address}, {order.city} - {order.pincode}\n\n'
         f'Track your order: {orders_url}\n'

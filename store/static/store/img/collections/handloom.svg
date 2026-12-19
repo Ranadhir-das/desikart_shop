@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 64" fill="none" role="img" aria-label="Handloom">
+  <!-- Woven Textile Diamond Emblem -->
+  <g transform="translate(10, 14)">
+    <path d="M18 2L34 18L18 34L2 18L18 2Z" stroke="#141414" stroke-width="2" fill="none"/>
+    <path d="M18 8L28 18L18 28L8 18L18 8Z" stroke="#B45309" stroke-width="1.6" fill="none"/>
+    <path d="M11 18H25M18 11V25" stroke="#141414" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="18" cy="18" r="2.2" fill="#B45309"/>
+  </g>
+  <!-- Editorial Serif Lockup -->
+  <text x="53" y="33" fill="#141414" font-family="Georgia, 'Times New Roman', serif" font-size="17.5" font-weight="700" font-style="italic" letter-spacing="0.6">Handloom</text>
+  <line x1="54" y1="38.5" x2="152" y2="38.5" stroke="#141414" stroke-opacity="0.18" stroke-width="1"/>
+  <text x="54" y="48.5" fill="#78716C" font-family="'Inter', system-ui, sans-serif" font-size="8" font-weight="600" letter-spacing="2.2">ATELIER WEAVE</text>
+</svg>

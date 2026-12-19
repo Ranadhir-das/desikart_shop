@@ -13,6 +13,7 @@ CSRF_TRUSTED_ORIGINS = env.list(
 
 SITE_URL = env('SITE_URL', default='https://desikart2.pythonanywhere.com').rstrip('/')
 
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=True)
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True

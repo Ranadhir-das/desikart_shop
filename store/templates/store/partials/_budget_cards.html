@@ -1,0 +1,8 @@
+{% for item in items %}
+    {% include 'store/partials/_product_card.html' with item=item %}
+{% empty %}
+    <div class="ud-budget-empty">
+        <p style="margin: 0 0 8px; font-weight: 600; color: var(--ink-primary);">No in-stock products found in this budget range.</p>
+        <p style="margin: 0; font-size: 13px; color: var(--ink-muted);">Try selecting a higher budget tier or switching back to Smart Auto.</p>
+    </div>
+{% endfor %}

@@ -46,9 +46,9 @@
                         </td>
                         <td data-label="Actions">
                             <div style="display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap;">
-                                <details>
+                                <details style="max-width: 100%;">
                                     <summary class="dk-btn dk-btn-secondary dk-btn-sm" style="list-style: none;">Edit</summary>
-                                    <form method="POST" action="{% url 'admin_category_edit' cat.id %}" enctype="multipart/form-data" style="margin-top: 10px; padding: 12px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--bg-subtle); min-width: 220px;">
+                                    <form method="POST" action="{% url 'admin_category_edit' cat.id %}" enctype="multipart/form-data" style="margin-top: 10px; padding: 12px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--bg-subtle); width: min(240px, 100%); max-width: 100%; box-sizing: border-box;">
                                         {% csrf_token %}
                                         <div class="dk-field" style="margin-bottom: 10px;">
                                             <label class="dk-label" style="font-size: 12px;">Name</label>
@@ -56,7 +56,7 @@
                                         </div>
                                         <div class="dk-field" style="margin-bottom: 10px;">
                                             <label class="dk-label" style="font-size: 12px;">Replace image</label>
-                                            <input type="file" name="image" accept="image/jpeg,image/png,image/webp" style="font-size: 12px;">
+                                            <input type="file" name="image" accept="image/jpeg,image/png,image/webp" style="font-size: 12px; max-width: 100%;">
                                         </div>
                                         <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm">Save</button>
                                     </form>

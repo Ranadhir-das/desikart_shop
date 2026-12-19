@@ -26,14 +26,14 @@
                 </div>
             {% endif %}
 
-            {% if is_edit and cart_watchers_count > 0 %}
+            {% if is_edit and cart_watchers_count > 0 or is_edit and wishlist_watchers_count > 0 %}
                 <div class="dk-watchers-banner">
                     <svg class="dk-icon dk-icon-sm" style="color: var(--dk-gold-ink);" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
                         <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
                     </svg>
                     <span>
-                        <strong>{{ cart_watchers_count }} shopper{{ cart_watchers_count|pluralize }}</strong> currently have this product in their cart &mdash; lowering the price will automatically send them a Price Drop email alert.
+                        <strong>{{ cart_watchers_count }} cart</strong> &amp; <strong>{{ wishlist_watchers_count|default:0 }} wishlist</strong> watcher(s) &mdash; lowering the price will automatically email them a Price Drop Alert.
                     </span>
                 </div>
             {% endif %}
@@ -153,6 +153,128 @@
         </div>
     </div>
 </form>
+
+{% if is_edit and product %}
+<section class="dk-admin-card" style="margin-top: var(--sp-6);">
+    <div class="dk-admin-card-head">
+        <div>
+            <h2 class="dk-admin-card-title">Product variants ({{ variants|length }})</h2>
+            <span style="font-size: 12px; color: var(--ink-muted);">
+                Optional Size / Color / SKU options. When active variants exist, total product stock syncs automatically.
+            </span>
+        </div>
+    </div>
+
+    {% if variants %}
+    <div class="dk-table-wrap" style="margin-bottom: var(--sp-5);">
+        <table class="dk-table">
+            <thead>
+                <tr>
+                    <th>Option</th>
+                    <th>SKU</th>
+                    <th>Price</th>
+                    <th>Stock</th>
+                    <th>Status</th>
+                    <th style="text-align: right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in variants %}
+                <tr>
+                    <td><strong>{{ v.label }}</strong></td>
+                    <td><span class="mono" style="font-size: 12px;">{{ v.sku }}</span></td>
+                    <td>
+                        <span class="mono">₹{{ v.effective_price }}</span>
+                        {% if v.price_override %}
+                            <span style="font-size: 11px; color: var(--ink-muted);">(custom)</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if v.stock == 0 %}
+                            <span class="dk-badge dk-badge-danger">Out (0)</span>
+                        {% elif v.stock <= 5 %}
+                            <span class="dk-badge dk-badge-warning">Low ({{ v.stock }})</span>
+                        {% else %}
+                            <span class="dk-badge dk-badge-success">{{ v.stock }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if v.is_active %}
+                            <span class="dk-badge dk-badge-success">Live</span>
+                        {% else %}
+                            <span class="dk-badge dk-badge-secondary">Paused</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: right;">
+                        <div style="display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
+                            <form method="POST" action="{% url 'admin_product_variant_restock' product.id v.id %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <input type="hidden" name="delta" value="5">
+                                <button type="submit" class="dk-btn dk-btn-secondary dk-btn-sm">+5</button>
+                            </form>
+                            <form method="POST" action="{% url 'admin_product_variant_toggle' product.id v.id %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <button type="submit" class="dk-btn dk-btn-ghost dk-btn-sm">
+                                    {% if v.is_active %}Pause{% else %}Enable{% endif %}
+                                </button>
+                            </form>
+                            <form
+                                method="POST"
+                                action="{% url 'admin_product_variant_delete' product.id v.id %}"
+                                style="margin: 0;"
+                                data-confirm-title="Delete variant"
+                                data-confirm-message="Delete option {{ v.label }} ({{ v.sku }}) from {{ product.name }}?"
+                                data-confirm-label="Delete"
+                            >
+                                {% csrf_token %}
+                                <button type="submit" class="dk-btn dk-btn-ghost dk-btn-sm" style="color: var(--danger);">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {% if variant_form %}
+    <form method="POST" action="{% url 'admin_product_variant_add' product.id %}" style="padding-top: var(--sp-4); border-top: 1px solid var(--hairline);">
+        {% csrf_token %}
+        <div style="font-size: 13px; font-weight: 700; margin-bottom: var(--sp-3);">Add variant option</div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end;">
+            <div class="dk-field" style="margin-bottom: 0;">
+                <label for="{{ variant_form.size.id_for_label }}" class="dk-label">Size</label>
+                {{ variant_form.size }}
+            </div>
+            <div class="dk-field" style="margin-bottom: 0;">
+                <label for="{{ variant_form.color.id_for_label }}" class="dk-label">Color / Finish</label>
+                {{ variant_form.color }}
+            </div>
+            <div class="dk-field" style="margin-bottom: 0;">
+                <label for="{{ variant_form.sku.id_for_label }}" class="dk-label">SKU (optional)</label>
+                {{ variant_form.sku }}
+            </div>
+            <div class="dk-field" style="margin-bottom: 0;">
+                <label for="{{ variant_form.price_override.id_for_label }}" class="dk-label">Price override (₹)</label>
+                {{ variant_form.price_override }}
+            </div>
+            <div class="dk-field" style="margin-bottom: 0;">
+                <label for="{{ variant_form.stock.id_for_label }}" class="dk-label">Stock</label>
+                {{ variant_form.stock }}
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; height: 42px;">
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;">
+                    {{ variant_form.is_active }}
+                    <span>Active</span>
+                </label>
+                <button type="submit" class="dk-btn dk-btn-primary dk-btn-sm" style="margin-left: auto;">+ Add variant</button>
+            </div>
+        </div>
+    </form>
+    {% endif %}
+</section>
+{% endif %}
 
 {% if is_edit and gallery_images %}
 <section class="dk-admin-card" style="margin-top: var(--sp-6);">

@@ -69,6 +69,12 @@
                     <td align="right" style="padding:11px 14px; font-size:14px; font-weight:700; color:#172337; border-bottom:1px solid #f0f2f5;">&#8377;{{ item.subtotal|floatformat:2 }}</td>
                   </tr>
                   {% endfor %}
+                  {% if order.coupon_code and order.discount_amount > 0 %}
+                  <tr>
+                    <td colspan="2" style="padding:10px 14px; font-size:13px; font-weight:600; color:#2e7d32; border-bottom:1px solid #f0f2f5;">Promo Code ({{ order.coupon_code }})</td>
+                    <td align="right" style="padding:10px 14px; font-size:14px; font-weight:700; color:#2e7d32; border-bottom:1px solid #f0f2f5;">&minus; &#8377;{{ order.discount_amount|floatformat:2 }}</td>
+                  </tr>
+                  {% endif %}
                   <tr style="background:#f8fafc;">
                     <td colspan="2" style="padding:13px 14px; font-size:15px; font-weight:700; color:#172337;">Total Amount (Cash on Delivery)</td>
                     <td align="right" style="padding:13px 14px; font-size:17px; font-weight:800; color:#2874f0;">&#8377;{{ order.total_amount|floatformat:2 }}</td>

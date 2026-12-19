@@ -7,8 +7,16 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from store.forms import CheckoutForm
-from store.models import CustomerProfile, Order, Product
-from store.services.cart_service import get_or_create_cart
+from store.models import CustomerProfile, Order, Product, SavedAddress
+from store.services.cart_service import (
+    CartServiceError,
+    get_or_create_cart,
+    resolve_variant_for_product,
+)
+from store.services.coupon_service import (
+    clear_applied_coupon_code,
+    evaluate_session_coupon,
+)
 from store.services.order_service import (
     OrderServiceError,
     create_order_from_buy_now,
@@ -20,25 +28,42 @@ from store.services.order_service import (
 @login_required(login_url='user_login')
 def buy_now_view(request, product_id):
     product = get_object_or_404(Product, id=product_id)
-    if not product.is_in_stock:
+    if not product.is_available:
+        messages.error(request, f'{product.name} is currently unavailable.')
+        return redirect('product_detail', product_id=product.id)
+
+    raw_variant = request.GET.get('variant') or request.POST.get('variant_id') or None
+    try:
+        variant = resolve_variant_for_product(product, variant_id=raw_variant)
+    except CartServiceError as exc:
+        messages.error(request, str(exc))
+        return redirect('product_detail', product_id=product.id)
+
+    max_stock = variant.stock if variant is not None else product.stock
+    if max_stock <= 0:
         messages.error(request, f'{product.name} is currently out of stock.')
         return redirect('product_detail', product_id=product.id)
 
     raw_qty = request.GET.get('qty') or request.POST.get('quantity') or '1'
     try:
-        qty = max(1, min(int(raw_qty), product.stock))
+        qty = max(1, min(int(raw_qty), max_stock))
     except (TypeError, ValueError):
         qty = 1
 
-    return redirect(f"{reverse('checkout')}?buy_now={product.id}&qty={qty}")
+    url = f"{reverse('checkout')}?buy_now={product.id}&qty={qty}"
+    if variant is not None:
+        url += f'&variant={variant.id}'
+    return redirect(url)
 
 
 @login_required(login_url='user_login')
 def checkout_view(request):
     raw_buy_now = request.GET.get('buy_now') or request.POST.get('buy_now')
     raw_qty = request.GET.get('qty') or request.POST.get('qty') or '1'
+    raw_variant = request.GET.get('variant') or request.POST.get('variant') or None
     buy_now_id = None
     buy_now_qty = 1
+    buy_now_variant = None
 
     if raw_buy_now:
         try:
@@ -53,64 +78,94 @@ def checkout_view(request):
 
     if buy_now_id is not None:
         product = get_object_or_404(Product, id=buy_now_id)
-        if not product.is_in_stock:
+        if not product.is_available:
+            messages.error(request, f'{product.name} is currently unavailable.')
+            return redirect('product_detail', product_id=product.id)
+
+        try:
+            buy_now_variant = resolve_variant_for_product(product, variant_id=raw_variant)
+        except CartServiceError as exc:
+            messages.error(request, str(exc))
+            return redirect('product_detail', product_id=product.id)
+
+        max_stock = buy_now_variant.stock if buy_now_variant is not None else product.stock
+        if max_stock <= 0:
             messages.error(request, f'{product.name} is currently out of stock.')
             return redirect('product_detail', product_id=product.id)
-        if buy_now_qty > product.stock:
-            buy_now_qty = product.stock
+        if buy_now_qty > max_stock:
+            buy_now_qty = max_stock
             messages.warning(
                 request,
-                f'Adjusted quantity to available stock ({product.stock}) for {product.name}.',
+                f'Adjusted quantity to available stock ({max_stock}) for {product.name}.',
             )
 
-        price = product.effective_price
-        subtotal = price * buy_now_qty
-        mrp_total = product.price * buy_now_qty
+        unit_price = buy_now_variant.effective_price if buy_now_variant is not None else product.effective_price
+        subtotal = unit_price * buy_now_qty
+        mrp_total = max(product.price, unit_price) * buy_now_qty
         checkout_items = [
             {
                 'product': product,
+                'variant': buy_now_variant,
+                'variant_label': buy_now_variant.label if buy_now_variant else '',
+                'unit_price': unit_price,
                 'quantity': buy_now_qty,
                 'subtotal': subtotal,
             }
         ]
-        total_price = subtotal
+        subtotal_amount = subtotal
     else:
         cart = get_or_create_cart(request.user)
-        cart_items = list(cart.items.select_related('product').order_by('id'))
+        cart_items = list(cart.items.select_related('product', 'variant').order_by('id'))
         if not cart_items:
             messages.warning(request, 'Your cart is empty. Add items first.')
             return redirect('home')
 
         for item in cart_items:
-            if not item.product.is_available or item.quantity > item.product.stock:
+            avail = item.available_stock
+            if not item.product.is_available or item.quantity > avail:
+                label = f'{item.product.name} ({item.variant_label})' if item.variant_label else item.product.name
                 messages.warning(
                     request,
-                    f'Please adjust your cart: {item.product.name} has only {item.product.stock} left in stock.',
+                    f'Please adjust your cart: {label} has only {avail} left in stock.',
                 )
                 return redirect('cart_detail')
 
         checkout_items = cart_items
-        total_price = sum((item.subtotal for item in cart_items), Decimal('0.00'))
-        mrp_total = sum((item.product.price * item.quantity for item in cart_items), Decimal('0.00'))
+        subtotal_amount = sum((item.subtotal for item in cart_items), Decimal('0.00'))
+        mrp_total = sum(
+            (max(item.product.price, item.unit_price) * item.quantity for item in cart_items),
+            Decimal('0.00'),
+        )
 
-    total_savings = max(Decimal('0.00'), mrp_total - total_price)
+    applied_coupon, coupon_discount, coupon_warning = evaluate_session_coupon(
+        request.session, subtotal_amount
+    )
+    total_price = max(Decimal('0.00'), subtotal_amount - coupon_discount)
+    product_savings = max(Decimal('0.00'), mrp_total - subtotal_amount)
+    total_savings = product_savings + coupon_discount
 
     if request.method == 'POST':
         form = CheckoutForm(request.POST)
         if form.is_valid():
             try:
+                coupon_code = applied_coupon.code if applied_coupon else None
                 if buy_now_id is not None:
                     order = create_order_from_buy_now(
                         user=request.user,
                         product_id=buy_now_id,
                         shipping_data=form.cleaned_data,
                         quantity=buy_now_qty,
+                        coupon_code=coupon_code,
+                        variant_id=buy_now_variant.id if buy_now_variant else None,
                     )
                 else:
                     order = create_order_from_cart(
                         user=request.user,
                         shipping_data=form.cleaned_data,
+                        coupon_code=coupon_code,
                     )
+
+                clear_applied_coupon_code(request.session)
                 if form.cleaned_data.get('save_to_profile'):
                     profile, _ = CustomerProfile.objects.get_or_create(user=request.user)
                     profile.phone_number = form.cleaned_data['phone_number']
@@ -118,6 +173,23 @@ def checkout_view(request):
                     profile.city = form.cleaned_data['city']
                     profile.zip_code = form.cleaned_data['pincode']
                     profile.save()
+                    if not SavedAddress.objects.filter(
+                        user=request.user,
+                        shipping_address=form.cleaned_data['shipping_address'],
+                        zip_code=form.cleaned_data['pincode'],
+                    ).exists():
+                        has_default = SavedAddress.objects.filter(user=request.user, is_default=True).exists()
+                        SavedAddress.objects.create(
+                            user=request.user,
+                            label=SavedAddress.LABEL_HOME,
+                            full_name=form.cleaned_data['full_name'],
+                            phone_number=form.cleaned_data['phone_number'],
+                            shipping_address=form.cleaned_data['shipping_address'],
+                            city=form.cleaned_data['city'],
+                            state=profile.state,
+                            zip_code=form.cleaned_data['pincode'],
+                            is_default=not has_default,
+                        )
                     if not request.user.get_full_name().strip():
                         name_parts = form.cleaned_data['full_name'].split(None, 1)
                         request.user.first_name = name_parts[0][:150]
@@ -175,14 +247,23 @@ def checkout_view(request):
 
         form = CheckoutForm(initial=initial)
 
+    saved_addresses = list(SavedAddress.objects.filter(user=request.user))
+
     context = {
         'form': form,
+        'saved_addresses': saved_addresses,
         'checkout_items': checkout_items,
+        'subtotal_amount': subtotal_amount,
         'total_price': total_price,
         'mrp_total': mrp_total,
+        'product_savings': product_savings,
+        'applied_coupon': applied_coupon,
+        'coupon_discount': coupon_discount,
+        'coupon_warning': coupon_warning,
         'total_savings': total_savings,
         'buy_now_id': buy_now_id,
         'buy_now_qty': buy_now_qty,
+        'buy_now_variant_id': buy_now_variant.id if buy_now_variant else None,
     }
     return render(request, 'store/checkout.html', context)
 

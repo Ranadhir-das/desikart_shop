@@ -4,6 +4,15 @@
 {% block page_heading %}Products &amp; Media Studio{% endblock %}
 
 {% block topbar_actions %}
+{% if low_stock_count or out_of_stock_count %}
+<form method="POST" action="{% url 'admin_products_bulk_restock' %}" style="margin: 0;">
+    {% csrf_token %}
+    <input type="hidden" name="delta" value="10">
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button type="submit" class="dk-btn dk-btn-secondary dk-btn-sm">Restock Low (+10)</button>
+</form>
+{% endif %}
+<a href="{% url 'admin_products_export_csv' %}" class="dk-btn dk-btn-secondary dk-btn-sm">Export CSV</a>
 <a href="{% url 'admin_product_create' %}" class="dk-btn dk-btn-gold dk-btn-sm">+ Add Product</a>
 {% endblock %}
 
@@ -122,6 +131,9 @@
                                         <span style="color: var(--dk-gold-ink);">&#9733;</span> {{ p.average_rating }} ({{ p.total_reviews }})
                                     {% else %}
                                         No ratings yet
+                                    {% endif %}
+                                    {% if p.active_variants %}
+                                        &middot; <strong style="color: var(--ink-primary);">{{ p.active_variants|length }} variant{{ p.active_variants|length|pluralize }}</strong>
                                     {% endif %}
                                 </div>
                             </div>
