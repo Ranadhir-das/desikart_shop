@@ -7,6 +7,7 @@ from .models import (
     Category,
     Coupon,
     CustomerProfile,
+    MobileAuthToken,
     Order,
     OrderItem,
     Product,
@@ -120,6 +121,13 @@ class AdminNotificationAdmin(admin.ModelAdmin):
     list_filter = ['category', 'severity', 'is_read']
     search_fields = ['title', 'message', 'dedupe_key']
     readonly_fields = ['created_at']
+
+
+@admin.register(MobileAuthToken)
+class MobileAuthTokenAdmin(admin.ModelAdmin):
+    list_display = ['user', 'device_name', 'created_at', 'last_used_at']
+    search_fields = ['user__username', 'user__email', 'device_name']
+    readonly_fields = ['key', 'created_at', 'last_used_at']
 
 
 @admin.register(Coupon)

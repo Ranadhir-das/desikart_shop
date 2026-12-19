@@ -663,6 +663,22 @@ class AdminNotification(models.Model):
         return f'[{state}] {self.title}'
 
 
+class MobileAuthToken(models.Model):
+    """Lightweight Bearer auth token for the DesiKart Expo mobile app (zero extra pip packages)."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='mobile_tokens')
+    key = models.CharField(max_length=64, unique=True, db_index=True)
+    device_name = models.CharField(max_length=120, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Mobile token for {self.user.username} ({self.device_name or "device"})'
+
+
 class Coupon(models.Model):
     TYPE_PERCENT = 'percent'
     TYPE_FIXED = 'fixed'

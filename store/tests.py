@@ -1,5 +1,6 @@
 from decimal import Decimal
 import io
+import json
 import shutil
 import tempfile
 import time
@@ -2145,6 +2146,146 @@ class AdminStudioAnalyticsAndNotificationsTests(StoreTestMixin, TestCase):
         self.assertTrue(
             any('Studio ANC Headphones' in r['title'] for r in search_res.json()['results'])
         )
+
+
+class MobileRestApiV1Tests(StoreTestMixin, TestCase):
+    def setUp(self):
+        cache.clear()
+        self.cat_tech = self.create_category('Electronics')
+        self.cat_acc = self.create_category('Accessories')
+        self.p1 = self.create_product(
+            self.cat_tech,
+            name='PulseFit Pro Smartwatch',
+            price=Decimal('3999.00'),
+            discount_price=Decimal('2499.00'),
+            stock=6,
+        )
+        self.v1 = ProductVariant.objects.create(
+            product=self.p1, size='44mm', color='Obsidian', stock=6
+        )
+        self.p2 = self.create_product(
+            self.cat_acc,
+            name='Minimalist Leather Wallet',
+            price=Decimal('799.00'),
+            discount_price=Decimal('499.00'),
+            stock=10,
+        )
+        self.coupon = Coupon.objects.create(
+            code='MOBILE200',
+            description='Flat ₹200 off orders above ₹1000',
+            discount_type=Coupon.TYPE_FIXED,
+            discount_value=Decimal('200.00'),
+            min_order_amount=Decimal('1000.00'),
+            is_active=True,
+        )
+
+    def test_mobile_api_full_shopper_flow_register_browse_cart_checkout_and_cancel(self):
+        # 1. Guest Home & Budget API work with CORS headers
+        home_res = self.client.get(reverse('api_v1_home'))
+        self.assertEqual(home_res.status_code, 200)
+        self.assertEqual(home_res['Access-Control-Allow-Origin'], '*')
+        self.assertTrue(home_res.json()['ok'])
+        self.assertGreaterEqual(len(home_res.json()['categories']), 2)
+
+        budget_res = self.client.get(f"{reverse('api_v1_budget_recommendations')}?max_budget=600")
+        self.assertEqual(budget_res.status_code, 200)
+        self.assertEqual([i['id'] for i in budget_res.json()['items']], [self.p2.id])
+
+        # 2. Protected endpoint rejects unauthenticated requests
+        unauth_cart = self.client.get(reverse('api_v1_cart'))
+        self.assertEqual(unauth_cart.status_code, 401)
+
+        # 3. Register new shopper -> receives Bearer token
+        reg_res = self.client.post(
+            reverse('api_v1_register'),
+            data=json.dumps({
+                'full_name': 'Riya Sen',
+                'email': 'riya.mobile@example.com',
+                'password': 'StrongMobilePassword123!',
+                'device_name': 'iPhone 15 Test',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(reg_res.status_code, 201)
+        token = reg_res.json()['token']
+        auth = {'HTTP_AUTHORIZATION': f'Bearer {token}'}
+
+        # 4. Product detail returns variants & records interaction
+        pdp_res = self.client.get(reverse('api_v1_product_detail', args=[self.p1.id]), **auth)
+        self.assertEqual(pdp_res.status_code, 200)
+        self.assertEqual(len(pdp_res.json()['product']['variants']), 1)
+
+        # 5. Wishlist toggle + Add to Cart with variant + Coupon validate
+        wish_res = self.client.post(reverse('api_v1_wishlist_toggle', args=[self.p2.id]), **auth)
+        self.assertTrue(wish_res.json()['wishlisted'])
+
+        add_res = self.client.post(
+            reverse('api_v1_cart_add'),
+            data=json.dumps({'product_id': self.p1.id, 'variant_id': self.v1.id, 'quantity': 1}),
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(add_res.status_code, 200)
+        self.assertEqual(add_res.json()['cart']['total_items'], 1)
+
+        cpn_res = self.client.post(
+            reverse('api_v1_validate_coupon'),
+            data=json.dumps({'code': 'MOBILE200'}),
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(cpn_res.status_code, 200)
+        self.assertEqual(cpn_res.json()['coupon']['discount_amount'], 200.0)
+
+        # 6. Save address + Atomic Checkout with coupon -> stock deducted
+        addr_res = self.client.post(
+            reverse('api_v1_addresses'),
+            data=json.dumps({
+                'label': 'Home',
+                'full_name': 'Riya Sen',
+                'phone_number': '9876543210',
+                'shipping_address': '42 Ballygunge Circular Rd',
+                'city': 'Kolkata',
+                'state': 'West Bengal',
+                'zip_code': '700019',
+            }),
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(addr_res.status_code, 201)
+
+        checkout_res = self.client.post(
+            reverse('api_v1_checkout'),
+            data=json.dumps({
+                'full_name': 'Riya Sen',
+                'phone_number': '9876543210',
+                'shipping_address': '42 Ballygunge Circular Rd',
+                'city': 'Kolkata',
+                'pincode': '700019',
+                'coupon_code': 'MOBILE200',
+            }),
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(checkout_res.status_code, 201)
+        order_id = checkout_res.json()['order']['id']
+        self.assertEqual(checkout_res.json()['order']['total_amount'], 2299.0)
+        self.v1.refresh_from_db()
+        self.assertEqual(self.v1.stock, 5)
+
+        # 7. Cancel order via mobile API -> stock restored
+        cancel_res = self.client.post(reverse('api_v1_order_cancel', args=[order_id]), **auth)
+        self.assertEqual(cancel_res.status_code, 200)
+        self.assertEqual(cancel_res.json()['order']['status'], Order.STATUS_CANCELLED)
+        self.v1.refresh_from_db()
+        self.assertEqual(self.v1.stock, 6)
+
+        # 8. Logout revokes Bearer token cleanly
+        out_res = self.client.post(reverse('api_v1_logout'), **auth)
+        self.assertEqual(out_res.status_code, 200)
+        after_out = self.client.get(reverse('api_v1_me'), **auth)
+        self.assertEqual(after_out.status_code, 401)
+
 
 
 

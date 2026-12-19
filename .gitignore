@@ -29,3 +29,17 @@ staticfiles/
 # OS & editor junk
 .DS_Store
 Thumbs.db
+
+# Expo / React Native mobile app build & dependency artifacts
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/android/
+mobile/ios/
+mobile/*.jks
+mobile/*.p8
+mobile/*.p12
+mobile/*.key
+mobile/*.mobileprovision
+mobile/*.orig.*
