@@ -4,10 +4,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Platform } from 'react-native';
 
 import { api, ApiError, DEFAULT_API_BASE_URL } from '../api/client';
-import type { CartPayload, ProductCardItem, UserData } from '../types/api';
+import { APP_BUILD_NUMBER, APP_VERSION } from '../config/appInfo';
+import type { AppVersionResponse, CartPayload, ProductCardItem, UserData } from '../types/api';
 
 const TOKEN_STORAGE_KEY = 'desikart:auth_token';
 const BASE_URL_STORAGE_KEY = 'desikart:api_base_url';
+const AUTO_UPDATE_STORAGE_KEY = 'desikart:auto_check_updates';
+const HAPTICS_STORAGE_KEY = 'desikart:haptics_enabled';
 
 export interface ToastMessage {
   id: number;
@@ -32,7 +35,8 @@ export type StackScreen =
   | { name: 'checkout'; buyNow?: BuyNowDraft; initialCoupon?: string }
   | { name: 'auth'; mode?: 'login' | 'register' }
   | { name: 'orders' }
-  | { name: 'addresses' };
+  | { name: 'addresses' }
+  | { name: 'settings' };
 
 interface AppContextValue {
   ready: boolean;
@@ -47,6 +51,16 @@ interface AppContextValue {
   toast: ToastMessage | null;
   showToast: (text: string, tone?: 'default' | 'success' | 'danger') => void;
   hapticTap: (kind?: 'light' | 'success' | 'warning') => void;
+
+  // Settings & In-App Updates
+  hapticsEnabled: boolean;
+  setHapticsEnabled: (enabled: boolean) => Promise<void>;
+  autoCheckUpdates: boolean;
+  setAutoCheckUpdates: (enabled: boolean) => Promise<void>;
+  updateInfo: AppVersionResponse | null;
+  checkingUpdate: boolean;
+  lastUpdateCheckedAt: string | null;
+  checkForUpdates: (silent?: boolean) => Promise<AppVersionResponse | null>;
 
   // Navigation
   activeTab: RootTab;
@@ -86,6 +100,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartPayload | null>(null);
   const [wishlistItems, setWishlistItems] = useState<ProductCardItem[]>([]);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [hapticsEnabled, setHapticsEnabledState] = useState(true);
+  const [autoCheckUpdates, setAutoCheckUpdatesState] = useState(true);
+  const [updateInfo, setUpdateInfo] = useState<AppVersionResponse | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [lastUpdateCheckedAt, setLastUpdateCheckedAt] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<RootTab>('home');
   const [exploreParams, setExploreParams] = useState<{
@@ -98,20 +117,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastSeqRef = useRef(1);
 
-  const hapticTap = useCallback((kind: 'light' | 'success' | 'warning' = 'light') => {
-    if (Platform.OS === 'web') return;
-    try {
-      if (kind === 'success') {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } else if (kind === 'warning') {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      } else {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  const hapticTap = useCallback(
+    (kind: 'light' | 'success' | 'warning' = 'light') => {
+      if (Platform.OS === 'web' || !hapticsEnabled) return;
+      try {
+        if (kind === 'success') {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } else if (kind === 'warning') {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        } else {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
+      } catch {
+        // Haptics unavailable on simulator
       }
-    } catch {
-      // Haptics unavailable on simulator
-    }
-  }, []);
+    },
+    [hapticsEnabled]
+  );
 
   const showToast = useCallback(
     (text: string, tone: 'default' | 'success' | 'danger' = 'default') => {
@@ -153,12 +175,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [token]);
 
+  const checkForUpdates = useCallback(
+    async (silent = false): Promise<AppVersionResponse | null> => {
+      setCheckingUpdate(true);
+      try {
+        const platform =
+          Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'all';
+        const res = await api.checkAppVersion(APP_VERSION, APP_BUILD_NUMBER, platform);
+        setUpdateInfo(res);
+        setLastUpdateCheckedAt(
+          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        );
+        if (!silent) {
+          if (res.update_available) {
+            hapticTap('success');
+            showToast(`DesiKart v${res.latest_version} is available!`, 'success');
+          } else {
+            showToast(`You're up to date (v${APP_VERSION})`, 'success');
+          }
+        }
+        return res;
+      } catch (err: any) {
+        if (!silent) {
+          showToast(err?.message || 'Could not check for updates right now', 'danger');
+        }
+        return null;
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [hapticTap, showToast]
+  );
+
+  const setHapticsEnabled = useCallback(async (enabled: boolean) => {
+    setHapticsEnabledState(enabled);
+    await AsyncStorage.setItem(HAPTICS_STORAGE_KEY, enabled ? '1' : '0');
+  }, []);
+
+  const setAutoCheckUpdates = useCallback(async (enabled: boolean) => {
+    setAutoCheckUpdatesState(enabled);
+    await AsyncStorage.setItem(AUTO_UPDATE_STORAGE_KEY, enabled ? '1' : '0');
+  }, []);
+
   useEffect(() => {
     (async () => {
       try {
-        const [storedUrl, storedToken] = await Promise.all([
+        const [storedUrl, storedToken, storedAutoUpdate, storedHaptics] = await Promise.all([
           AsyncStorage.getItem(BASE_URL_STORAGE_KEY),
           AsyncStorage.getItem(TOKEN_STORAGE_KEY),
+          AsyncStorage.getItem(AUTO_UPDATE_STORAGE_KEY),
+          AsyncStorage.getItem(HAPTICS_STORAGE_KEY),
         ]);
         const resolvedUrl = storedUrl || DEFAULT_API_BASE_URL;
         api.setBaseUrl(resolvedUrl);
@@ -167,11 +233,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           api.setToken(storedToken);
           setToken(storedToken);
         }
+        if (storedAutoUpdate !== null) {
+          setAutoCheckUpdatesState(storedAutoUpdate !== '0');
+        }
+        if (storedHaptics !== null) {
+          setHapticsEnabledState(storedHaptics !== '0');
+        }
       } finally {
         setReady(true);
       }
     })();
   }, []);
+
+  useEffect(() => {
+    if (ready && autoCheckUpdates) {
+      checkForUpdates(true);
+    }
+  }, [ready, baseUrl, autoCheckUpdates, checkForUpdates]);
 
   useEffect(() => {
     if (ready && token) {
@@ -347,6 +425,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toast,
       showToast,
       hapticTap,
+      hapticsEnabled,
+      setHapticsEnabled,
+      autoCheckUpdates,
+      setAutoCheckUpdates,
+      updateInfo,
+      checkingUpdate,
+      lastUpdateCheckedAt,
+      checkForUpdates,
       activeTab,
       setActiveTab,
       exploreParams,
@@ -379,6 +465,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toast,
       showToast,
       hapticTap,
+      hapticsEnabled,
+      setHapticsEnabled,
+      autoCheckUpdates,
+      setAutoCheckUpdates,
+      updateInfo,
+      checkingUpdate,
+      lastUpdateCheckedAt,
+      checkForUpdates,
       activeTab,
       exploreParams,
       openExplore,

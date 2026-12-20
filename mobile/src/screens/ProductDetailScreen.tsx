@@ -1,15 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Dimensions,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +20,62 @@ import { ProductCard } from '../components/ProductCard';
 import { useApp } from '../context/AppContext';
 import { COLORS, formatINR, RADIUS } from '../theme/tokens';
 import type { ProductDetailResponse, ProductVariantItem } from '../types/api';
+
+function GalleryPhoto({
+  uri,
+  width,
+  height,
+  onPress,
+}: {
+  uri: string;
+  width: number;
+  height: number;
+  onPress?: () => void;
+}) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setLoaded(false);
+    setFailed(false);
+  }, [uri]);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.photoStage, { width, height }]}
+      accessibilityRole="button"
+      accessibilityLabel="View full size product image"
+    >
+      {!uri || failed ? (
+        <View style={styles.photoFallback}>
+          <Ionicons name="image-outline" size={44} color={COLORS.borderStrong} />
+          <Text style={styles.photoFallbackText}>Image unavailable</Text>
+        </View>
+      ) : (
+        <>
+          {!loaded ? (
+            <ActivityIndicator
+              size="small"
+              color={COLORS.inkMuted}
+              style={styles.photoLoader}
+            />
+          ) : null}
+          <Image
+            source={{ uri }}
+            style={{ width: width - 20, height: height - 20 }}
+            resizeMode="contain"
+            onLoadEnd={() => setLoaded(true)}
+            onError={() => {
+              setLoaded(true);
+              setFailed(true);
+            }}
+          />
+        </>
+      )}
+    </Pressable>
+  );
+}
 
 export function ProductDetailScreen({ productId }: { productId: number }) {
   const {
@@ -35,11 +92,15 @@ export function ProductDetailScreen({ productId }: { productId: number }) {
     hapticTap,
   } = useApp();
   const insets = useSafeAreaInsets();
-  const screenWidth = Dimensions.get('window').width;
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
+  const initialGalleryWidth = Platform.OS === 'web' && winWidth > 520 ? 430 : winWidth;
+  const [galleryWidth, setGalleryWidth] = useState(initialGalleryWidth);
+  const galleryScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
   const [data, setData] = useState<ProductDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activePhoto, setActivePhoto] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariantItem | null>(null);
   const [qty, setQty] = useState(1);
   const [adding, setAdding] = useState(false);
@@ -80,6 +141,54 @@ export function ProductDetailScreen({ productId }: { productId: number }) {
   }, [loadDetail]);
 
   const product = data?.product;
+
+  const galleryItems = useMemo(() => {
+    if (!product) return [];
+    const base = api.getBaseUrl();
+    const normalizeUrl = (raw?: string) => {
+      const clean = (raw || '').trim();
+      if (!clean) return '';
+      if (clean.startsWith('http://') || clean.startsWith('https://')) return clean;
+      return `${base}${clean.startsWith('/') ? '' : '/'}${clean}`;
+    };
+
+    const rawList =
+      product.gallery && product.gallery.length > 0
+        ? product.gallery
+        : product.image_url
+          ? [{ url: product.image_url, alt: product.name, is_primary: true }]
+          : [];
+
+    const seen = new Set<string>();
+    const out: { url: string; alt: string; is_primary: boolean }[] = [];
+    for (const item of rawList) {
+      const url = normalizeUrl(item.url);
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      out.push({ url, alt: item.alt || product.name, is_primary: Boolean(item.is_primary) });
+    }
+    if (out.length === 0) {
+      out.push({ url: '', alt: product.name, is_primary: true });
+    }
+    return out;
+  }, [product]);
+
+  const goToPhoto = useCallback(
+    (index: number) => {
+      if (galleryItems.length === 0) return;
+      const clamped = Math.max(0, Math.min(index, galleryItems.length - 1));
+      setActivePhoto(clamped);
+      hapticTap('light');
+      galleryScrollRef.current?.scrollTo({ x: clamped * galleryWidth, animated: true });
+    },
+    [galleryItems.length, galleryWidth, hapticTap]
+  );
+
+  useEffect(() => {
+    galleryScrollRef.current?.scrollTo({ x: 0, animated: false });
+    setActivePhoto(0);
+  }, [productId]);
+
   const activePrice = selectedVariant ? selectedVariant.price : product?.effective_price ?? 0;
   const activeStock = selectedVariant ? selectedVariant.stock : product?.stock ?? 0;
   const canBuy = Boolean(product?.is_in_stock && activeStock > 0);
@@ -197,34 +306,152 @@ export function ProductDetailScreen({ productId }: { productId: number }) {
         <>
           <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
             {/* Swipeable Multi-Image Gallery */}
-            <View style={styles.galleryWrap}>
-              <ScrollView
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={(e) => {
-                  const idx = Math.round(e.nativeEvent.contentOffset.x / screenWidth);
-                  setActivePhoto(idx);
-                }}
-              >
-                {(product.gallery.length ? product.gallery : [{ url: product.image_url, alt: product.name, is_primary: true }]).map(
-                  (img, i) => (
-                    <View key={`${img.url}-${i}`} style={[styles.gallerySlide, { width: screenWidth }]}>
-                      {img.url ? (
-                        <Image source={{ uri: img.url }} style={styles.galleryImg} resizeMode="contain" />
-                      ) : (
-                        <Ionicons name="image-outline" size={48} color={COLORS.borderStrong} />
-                      )}
+            <View
+              style={styles.galleryWrap}
+              onLayout={(e) => {
+                const w = Math.round(e.nativeEvent.layout.width);
+                if (w > 0 && Math.abs(w - galleryWidth) > 1) {
+                  setGalleryWidth(w);
+                }
+              }}
+            >
+              <View style={styles.galleryStageBox}>
+                <ScrollView
+                  ref={galleryScrollRef}
+                  horizontal
+                  pagingEnabled
+                  snapToInterval={galleryWidth}
+                  decelerationRate="fast"
+                  showsHorizontalScrollIndicator={false}
+                  scrollEventThrottle={16}
+                  onScroll={(e) => {
+                    if (galleryWidth <= 0) return;
+                    const idx = Math.round(e.nativeEvent.contentOffset.x / galleryWidth);
+                    if (idx >= 0 && idx < galleryItems.length && idx !== activePhoto) {
+                      setActivePhoto(idx);
+                    }
+                  }}
+                  onMomentumScrollEnd={(e) => {
+                    if (galleryWidth <= 0) return;
+                    const idx = Math.round(e.nativeEvent.contentOffset.x / galleryWidth);
+                    if (idx >= 0 && idx < galleryItems.length) {
+                      setActivePhoto(idx);
+                    }
+                  }}
+                >
+                  {galleryItems.map((img, i) => (
+                    <View
+                      key={`${img.url}-${i}`}
+                      style={[styles.gallerySlide, { width: galleryWidth }]}
+                    >
+                      <GalleryPhoto
+                        uri={img.url}
+                        width={Math.max(galleryWidth - 28, 220)}
+                        height={272}
+                        onPress={() => {
+                          if (img.url) {
+                            hapticTap('light');
+                            setLightboxOpen(true);
+                          }
+                        }}
+                      />
                     </View>
-                  )
-                )}
-              </ScrollView>
+                  ))}
+                </ScrollView>
 
-              {product.gallery.length > 1 ? (
-                <View style={styles.photoCounter}>
-                  <Text style={styles.photoCounterText}>
-                    {activePhoto + 1} / {product.gallery.length}
-                  </Text>
+                {galleryItems.length > 1 ? (
+                  <>
+                    <Pressable
+                      onPress={() => goToPhoto(activePhoto - 1)}
+                      disabled={activePhoto === 0}
+                      hitSlop={8}
+                      style={[
+                        styles.galleryArrow,
+                        styles.galleryArrowLeft,
+                        activePhoto === 0 && styles.galleryArrowDisabled,
+                      ]}
+                      accessibilityLabel="Previous photo"
+                    >
+                      <Ionicons name="chevron-back" size={18} color={COLORS.obsidian} />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => goToPhoto(activePhoto + 1)}
+                      disabled={activePhoto >= galleryItems.length - 1}
+                      hitSlop={8}
+                      style={[
+                        styles.galleryArrow,
+                        styles.galleryArrowRight,
+                        activePhoto >= galleryItems.length - 1 && styles.galleryArrowDisabled,
+                      ]}
+                      accessibilityLabel="Next photo"
+                    >
+                      <Ionicons name="chevron-forward" size={18} color={COLORS.obsidian} />
+                    </Pressable>
+                  </>
+                ) : null}
+
+                {galleryItems.length > 1 ? (
+                  <View style={styles.photoCounter}>
+                    <Text style={styles.photoCounterText}>
+                      {activePhoto + 1} / {galleryItems.length}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {galleryItems[activePhoto]?.url ? (
+                  <Pressable
+                    onPress={() => {
+                      hapticTap('light');
+                      setLightboxOpen(true);
+                    }}
+                    style={styles.zoomBadge}
+                    accessibilityLabel="Expand photo"
+                  >
+                    <Ionicons name="expand-outline" size={15} color={COLORS.obsidian} />
+                  </Pressable>
+                ) : null}
+              </View>
+
+              {/* Multi-image dots & interactive thumbnail strip */}
+              {galleryItems.length > 1 ? (
+                <View style={styles.galleryControls}>
+                  <View style={styles.dotsRow}>
+                    {galleryItems.map((_, idx) => (
+                      <Pressable
+                        key={idx}
+                        onPress={() => goToPhoto(idx)}
+                        hitSlop={6}
+                        style={[styles.dot, idx === activePhoto && styles.dotActive]}
+                      />
+                    ))}
+                  </View>
+
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.thumbStrip}
+                  >
+                    {galleryItems.map((img, idx) => {
+                      const selected = idx === activePhoto;
+                      return (
+                        <Pressable
+                          key={`thumb-${img.url}-${idx}`}
+                          onPress={() => goToPhoto(idx)}
+                          style={[styles.thumbBox, selected && styles.thumbBoxActive]}
+                        >
+                          {img.url ? (
+                            <Image
+                              source={{ uri: img.url }}
+                              style={styles.thumbImg}
+                              resizeMode="contain"
+                            />
+                          ) : (
+                            <Ionicons name="image-outline" size={20} color={COLORS.borderStrong} />
+                          )}
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
                 </View>
               ) : null}
             </View>
@@ -509,6 +736,76 @@ export function ProductDetailScreen({ productId }: { productId: number }) {
         </>
       )}
 
+      {/* Fullscreen Image Lightbox Modal */}
+      <Modal
+        visible={lightboxOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLightboxOpen(false)}
+      >
+        <View style={styles.lightboxBackdrop}>
+          <View style={[styles.lightboxTop, { paddingTop: Math.max(insets.top, 14) }]}>
+            <Text style={styles.lightboxCounter}>
+              {galleryItems.length > 1
+                ? `${activePhoto + 1} / ${galleryItems.length}`
+                : 'Product Photo'}
+            </Text>
+            <Pressable
+              onPress={() => setLightboxOpen(false)}
+              style={styles.lightboxClose}
+              accessibilityLabel="Close full image"
+            >
+              <Ionicons name="close" size={22} color={COLORS.white} />
+            </Pressable>
+          </View>
+
+          <View style={styles.lightboxBody}>
+            {galleryItems[activePhoto]?.url ? (
+              <Image
+                source={{ uri: galleryItems[activePhoto].url }}
+                style={{
+                  width: Math.min(winWidth - 28, 520),
+                  height: Math.min(winHeight * 0.62, 520),
+                }}
+                resizeMode="contain"
+              />
+            ) : null}
+          </View>
+
+          {galleryItems[activePhoto]?.alt ? (
+            <Text style={styles.lightboxCaption} numberOfLines={2}>
+              {galleryItems[activePhoto].alt}
+            </Text>
+          ) : null}
+
+          {galleryItems.length > 1 ? (
+            <View style={[styles.lightboxNav, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+              <Pressable
+                onPress={() => goToPhoto(activePhoto - 1)}
+                disabled={activePhoto === 0}
+                style={[styles.lightboxNavBtn, activePhoto === 0 && { opacity: 0.35 }]}
+              >
+                <Ionicons name="chevron-back" size={20} color={COLORS.white} />
+                <Text style={styles.lightboxNavText}>Prev</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => goToPhoto(activePhoto + 1)}
+                disabled={activePhoto >= galleryItems.length - 1}
+                style={[
+                  styles.lightboxNavBtn,
+                  activePhoto >= galleryItems.length - 1 && { opacity: 0.35 },
+                ]}
+              >
+                <Text style={styles.lightboxNavText}>Next</Text>
+                <Ionicons name="chevron-forward" size={20} color={COLORS.white} />
+              </Pressable>
+            </View>
+          ) : (
+            <View style={{ height: Math.max(insets.bottom, 24) }} />
+          )}
+        </View>
+      </Modal>
+
       {/* Write Verified Review Modal */}
       <Modal visible={reviewOpen} transparent animationType="slide" onRequestClose={() => setReviewOpen(false)}>
         <View style={styles.modalBackdrop}>
@@ -601,19 +898,189 @@ const styles = StyleSheet.create({
   cartBadgeText: { fontSize: 9.5, fontWeight: '800', color: COLORS.obsidian },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scrollBody: { paddingBottom: 28 },
-  galleryWrap: { backgroundColor: COLORS.surface, position: 'relative' },
-  gallerySlide: { height: 290, padding: 18, alignItems: 'center', justifyContent: 'center' },
-  galleryImg: { width: '100%', height: '100%' },
+  galleryWrap: {
+    backgroundColor: COLORS.surface,
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  galleryStageBox: {
+    position: 'relative',
+  },
+  gallerySlide: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  photoStage: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  photoLoader: {
+    position: 'absolute',
+    zIndex: 2,
+  },
+  photoFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  photoFallbackText: {
+    fontSize: 12,
+    color: COLORS.inkMuted,
+    fontWeight: '600',
+  },
+  galleryArrow: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -18,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 5,
+  },
+  galleryArrowLeft: {
+    left: 22,
+  },
+  galleryArrowRight: {
+    right: 22,
+  },
+  galleryArrowDisabled: {
+    opacity: 0.35,
+  },
   photoCounter: {
     position: 'absolute',
-    bottom: 12,
-    left: 14,
-    backgroundColor: 'rgba(20,20,20,0.78)',
+    bottom: 10,
+    left: 24,
+    backgroundColor: 'rgba(20,20,20,0.82)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADIUS.pill,
   },
   photoCounterText: { color: COLORS.white, fontSize: 11, fontWeight: '700' },
+  zoomBadge: {
+    position: 'absolute',
+    bottom: 10,
+    right: 24,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  galleryControls: {
+    paddingTop: 10,
+    gap: 10,
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.borderStrong,
+  },
+  dotActive: {
+    width: 18,
+    backgroundColor: COLORS.obsidian,
+  },
+  thumbStrip: {
+    paddingHorizontal: 14,
+    gap: 8,
+  },
+  thumbBox: {
+    width: 58,
+    height: 58,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.white,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumbBoxActive: {
+    borderColor: COLORS.obsidian,
+    borderWidth: 2,
+  },
+  thumbImg: {
+    width: 46,
+    height: 46,
+  },
+  lightboxBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(12, 13, 16, 0.96)',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+  },
+  lightboxTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  lightboxCounter: {
+    color: COLORS.white,
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  lightboxClose: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lightboxBody: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lightboxCaption: {
+    color: '#D1D5DB',
+    fontSize: 12.5,
+    textAlign: 'center',
+    marginBottom: 14,
+    paddingHorizontal: 16,
+  },
+  lightboxNav: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 14,
+  },
+  lightboxNavBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  lightboxNavText: {
+    color: COLORS.white,
+    fontSize: 13,
+    fontWeight: '700',
+  },
   bodyPad: { padding: 14, gap: 12 },
   title: { fontSize: 19, fontWeight: '800', color: COLORS.obsidian, lineHeight: 25 },
   badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },

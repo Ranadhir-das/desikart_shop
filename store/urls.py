@@ -61,6 +61,7 @@ urlpatterns = [
     path('api/v1/location/pincode/<str:pincode>/', views.api_v1_pincode_lookup, name='api_v1_pincode_lookup'),
     path('api/v1/location/reverse-geocode/', views.api_v1_reverse_geocode, name='api_v1_reverse_geocode'),
     path('api/v1/location/save/', views.api_v1_save_location, name='api_v1_save_location'),
+    path('api/v1/app/version/', views.api_v1_app_version, name='api_v1_app_version'),
 
     # Search Autocomplete, Recommendations API, Location Lookup & Store Information
     path('api/autocomplete/', views.autocomplete_suggestions, name='autocomplete_suggestions'),

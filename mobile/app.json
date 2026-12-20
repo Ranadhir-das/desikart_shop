@@ -11,11 +11,15 @@
     },
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.desikart.shop",
+      "buildNumber": "1",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "DesiKart uses your location to detect your delivery pincode and estimate shipping speed."
       }
     },
     "android": {
+      "package": "com.desikart.shop",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#141414",
         "foregroundImage": "./assets/android-icon-foreground.png",

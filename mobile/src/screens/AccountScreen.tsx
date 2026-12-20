@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { api, DEFAULT_API_BASE_URL } from '../api/client';
+import { api } from '../api/client';
+import { APP_VERSION } from '../config/appInfo';
 import { useApp } from '../context/AppContext';
 import { COLORS, RADIUS } from '../theme/tokens';
 
@@ -25,7 +26,7 @@ export function AccountScreen() {
     cartCount,
     wishlistIds,
     baseUrl,
-    setServerBaseUrl,
+    updateInfo,
     pushScreen,
     resetToTab,
     logout,
@@ -39,9 +40,6 @@ export function AccountScreen() {
   const [editName, setEditName] = useState(user?.full_name || '');
   const [editPhone, setEditPhone] = useState(user?.profile.phone_number || '');
   const [savingProfile, setSavingProfile] = useState(false);
-
-  const [showServerPanel, setShowServerPanel] = useState(false);
-  const [customUrl, setCustomUrl] = useState(baseUrl);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -76,17 +74,6 @@ export function AccountScreen() {
     }
   };
 
-  const handleApplyServer = async (url: string) => {
-    const clean = url.trim();
-    if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-      showToast('URL must start with http:// or https://', 'danger');
-      return;
-    }
-    await setServerBaseUrl(clean);
-    setCustomUrl(clean);
-    setShowServerPanel(false);
-  };
-
   const initials = (user?.full_name || user?.username || 'D')
     .split(/\s+/)
     .slice(0, 2)
@@ -94,22 +81,37 @@ export function AccountScreen() {
     .join('');
 
   const isLiveCloud = baseUrl.includes('pythonanywhere.com');
+  const hasUpdate = Boolean(updateInfo?.update_available);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.topBar}>
         <Text style={styles.topTitle}>My Account</Text>
-        <Pressable
-          onPress={() => {
-            hapticTap('light');
-            setCustomUrl(baseUrl);
-            setShowServerPanel((v) => !v);
-          }}
-          style={styles.envPill}
-        >
-          <View style={[styles.envDot, { backgroundColor: isLiveCloud ? COLORS.emerald : COLORS.gold }]} />
-          <Text style={styles.envText}>{isLiveCloud ? 'Live API' : 'Local Dev'}</Text>
-        </Pressable>
+        <View style={styles.topRight}>
+          <Pressable
+            onPress={() => {
+              hapticTap('light');
+              pushScreen({ name: 'settings' });
+            }}
+            style={styles.envPill}
+          >
+            <View
+              style={[styles.envDot, { backgroundColor: isLiveCloud ? COLORS.emerald : COLORS.gold }]}
+            />
+            <Text style={styles.envText}>{isLiveCloud ? 'Live API' : 'Local Dev'}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              hapticTap('light');
+              pushScreen({ name: 'settings' });
+            }}
+            style={styles.gearBtn}
+            accessibilityLabel="Settings and App Updates"
+          >
+            <Ionicons name="settings-outline" size={20} color={COLORS.obsidian} />
+            {hasUpdate ? <View style={styles.gearDot} /> : null}
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
@@ -278,67 +280,45 @@ export function AccountScreen() {
             badge={cartCount}
             onPress={() => resetToTab('cart')}
           />
+          <View style={styles.menuDivider} />
+          <MenuRow
+            icon="settings-outline"
+            title="Settings & App Updates"
+            subtitle={
+              hasUpdate
+                ? `New version v${updateInfo?.latest_version} ready to install`
+                : `In-app updates (v${APP_VERSION}), server & haptics`
+            }
+            tag={hasUpdate ? 'UPDATE' : `v${APP_VERSION}`}
+            tagHighlight={hasUpdate}
+            onPress={() => {
+              hapticTap('light');
+              pushScreen({ name: 'settings' });
+            }}
+          />
         </View>
 
-        {/* Server Switcher Panel */}
-        {showServerPanel ? (
-          <View style={styles.serverCard}>
-            <Text style={styles.serverTitle}>Backend API Server</Text>
-            <Text style={styles.serverSub}>
-              Switch between live PythonAnywhere production and your local Django server for testing.
-            </Text>
-            <View style={styles.presetRow}>
-              <Pressable
-                onPress={() => handleApplyServer(DEFAULT_API_BASE_URL)}
-                style={[
-                  styles.presetBtn,
-                  baseUrl === DEFAULT_API_BASE_URL && styles.presetBtnActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.presetText,
-                    baseUrl === DEFAULT_API_BASE_URL && styles.presetTextActive,
-                  ]}
-                >
-                  Live PythonAnywhere
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => handleApplyServer('http://127.0.0.1:8000')}
-                style={[
-                  styles.presetBtn,
-                  baseUrl === 'http://127.0.0.1:8000' && styles.presetBtnActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.presetText,
-                    baseUrl === 'http://127.0.0.1:8000' && styles.presetTextActive,
-                  ]}
-                >
-                  Local (127.0.0.1)
-                </Text>
-              </Pressable>
+        {hasUpdate && updateInfo ? (
+          <Pressable
+            onPress={() => {
+              hapticTap('light');
+              pushScreen({ name: 'settings' });
+            }}
+            style={styles.updateBanner}
+          >
+            <View style={styles.updateBannerIcon}>
+              <Ionicons name="cloud-download" size={18} color={COLORS.obsidian} />
             </View>
-            <View style={styles.customRow}>
-              <TextInput
-                value={customUrl}
-                onChangeText={setCustomUrl}
-                placeholder="https://desikart2.pythonanywhere.com"
-                placeholderTextColor={COLORS.inkMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={[styles.input, { flex: 1 }]}
-              />
-              <Pressable
-                onPress={() => handleApplyServer(customUrl)}
-                style={styles.applyUrlBtn}
-              >
-                <Text style={styles.applyUrlText}>Save</Text>
-              </Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.updateBannerTitle}>
+                DesiKart v{updateInfo.latest_version} Available
+              </Text>
+              <Text style={styles.updateBannerSub} numberOfLines={1}>
+                Tap to view changelog &amp; install direct update
+              </Text>
             </View>
-          </View>
+            <Ionicons name="chevron-forward" size={17} color={COLORS.gold} />
+          </Pressable>
         ) : null}
 
         {token ? (
@@ -355,9 +335,9 @@ export function AccountScreen() {
         ) : null}
 
         <Text style={styles.footerCredit}>
-          DesiKart Mobile • Built by Ranadhir
+          DesiKart Mobile v{APP_VERSION} • Built by Ranadhir
         </Text>
-        <View style={{ height: 18 }} />
+        <View style={{ height: 100 }} />
       </ScrollView>
     </View>
   );
@@ -368,12 +348,16 @@ function MenuRow({
   title,
   subtitle,
   badge,
+  tag,
+  tagHighlight,
   onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle: string;
   badge?: number;
+  tag?: string;
+  tagHighlight?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -390,7 +374,11 @@ function MenuRow({
           {subtitle}
         </Text>
       </View>
-      {badge && badge > 0 ? (
+      {tag ? (
+        <View style={[styles.menuTag, tagHighlight && styles.menuTagGold]}>
+          <Text style={[styles.menuTagText, tagHighlight && styles.menuTagGoldText]}>{tag}</Text>
+        </View>
+      ) : badge && badge > 0 ? (
         <View style={styles.menuBadge}>
           <Text style={styles.menuBadgeText}>{badge}</Text>
         </View>
@@ -420,6 +408,33 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.obsidian,
     letterSpacing: -0.3,
+  },
+  topRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  gearBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  gearDot: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: COLORS.gold,
+    borderWidth: 1.5,
+    borderColor: COLORS.white,
   },
   envPill: {
     flexDirection: 'row',
@@ -666,70 +681,53 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.obsidian,
   },
+  menuTag: {
+    backgroundColor: COLORS.surfaceMuted,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+  },
+  menuTagGold: {
+    backgroundColor: COLORS.gold,
+  },
+  menuTagText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: COLORS.inkSecondary,
+  },
+  menuTagGoldText: {
+    color: COLORS.obsidian,
+  },
   menuDivider: {
     height: 1,
     backgroundColor: COLORS.surfaceMuted,
     marginLeft: 64,
   },
-  serverCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 14,
-    gap: 10,
-  },
-  serverTitle: {
-    fontSize: 14.5,
-    fontWeight: '800',
-    color: COLORS.obsidian,
-  },
-  serverSub: {
-    fontSize: 12,
-    color: COLORS.inkMuted,
-    lineHeight: 17,
-  },
-  presetRow: {
+  updateBanner: {
     flexDirection: 'row',
-    gap: 8,
-  },
-  presetBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    backgroundColor: COLORS.surface,
     alignItems: 'center',
-  },
-  presetBtnActive: {
+    gap: 11,
     backgroundColor: COLORS.obsidian,
-    borderColor: COLORS.obsidian,
+    borderRadius: RADIUS.md,
+    padding: 13,
   },
-  presetText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-  },
-  presetTextActive: {
-    color: COLORS.white,
-  },
-  customRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  applyUrlBtn: {
-    height: 42,
-    paddingHorizontal: 16,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.cobalt,
+  updateBannerIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.gold,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  applyUrlText: {
-    color: COLORS.white,
-    fontSize: 13,
+  updateBannerTitle: {
+    fontSize: 13.5,
     fontWeight: '800',
+    color: COLORS.white,
+  },
+  updateBannerSub: {
+    fontSize: 11.5,
+    color: '#D1D5DB',
+    marginTop: 1,
   },
   logoutBtn: {
     flexDirection: 'row',

@@ -484,8 +484,13 @@ export function CartScreen() {
             <View style={{ height: 24 }} />
           </ScrollView>
 
-          {/* Sticky Checkout Footer */}
-          <View style={styles.stickyFooter}>
+          {/* Sticky Checkout Bar floating cleanly above the rounded dock */}
+          <View
+            style={[
+              styles.stickyFooter,
+              { marginBottom: Math.max(insets.bottom, 10) + 74 },
+            ]}
+          >
             <View>
               <Text style={styles.footerTotal}>{formatINR(payable)}</Text>
               <Text style={styles.footerSub}>
@@ -999,10 +1004,12 @@ const styles = StyleSheet.create({
   },
   stickyFooter: {
     backgroundColor: COLORS.white,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 20,
+    marginHorizontal: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

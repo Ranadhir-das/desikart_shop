@@ -26,6 +26,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from store.models import (
+    AppRelease,
     Category,
     Coupon,
     CustomerProfile,
@@ -761,14 +762,25 @@ def api_v1_product_detail(request, product_id):
         ).exists()
 
     active_variants = sorted([v for v in product.variants.all() if v.is_active], key=lambda v: v.id)
-    gallery = [
-        {
-            'url': request.build_absolute_uri(img['url']),
-            'alt': img['alt'],
-            'is_primary': img['is_primary'],
-        }
-        for img in product.all_images
-    ]
+    seen_gallery_urls = set()
+    gallery = []
+    for img in product.all_images:
+        raw_url = (img.get('url') or '').strip()
+        if not raw_url:
+            continue
+        abs_img_url = (
+            raw_url
+            if raw_url.startswith(('http://', 'https://'))
+            else request.build_absolute_uri(raw_url)
+        )
+        if abs_img_url in seen_gallery_urls:
+            continue
+        seen_gallery_urls.add(abs_img_url)
+        gallery.append({
+            'url': abs_img_url,
+            'alt': img.get('alt') or product.name,
+            'is_primary': bool(img.get('is_primary')),
+        })
 
     return _json_ok({
         'product': {
@@ -1242,4 +1254,67 @@ def api_v1_save_location(request):
     return _json_ok({
         'message': 'Delivery location updated.',
         'user': _serialize_user(request.api_user),
+    }, request=request)
+
+
+@mobile_api_view(allowed_methods=('GET',), auth_required=False)
+def api_v1_app_version(request):
+    """Return latest mobile release metadata for direct in-app APK / OTA updates."""
+    current_version = (request.GET.get('current_version') or '1.0.0').strip()
+    platform_param = (request.GET.get('platform') or 'all').strip().lower()
+    if platform_param not in (AppRelease.PLATFORM_ANDROID, AppRelease.PLATFORM_IOS):
+        platform_param = AppRelease.PLATFORM_ALL
+
+    try:
+        current_build = int(request.GET.get('build_number') or 0)
+    except (TypeError, ValueError):
+        current_build = 0
+
+    release = (
+        AppRelease.objects.filter(
+            is_active=True,
+            platform__in=[platform_param, AppRelease.PLATFORM_ALL],
+        )
+        .order_by('-build_number', '-created_at')
+        .first()
+    )
+
+    if release is None:
+        return _json_ok({
+            'current_version': current_version,
+            'latest_version': '1.0.0',
+            'build_number': 1,
+            'update_available': False,
+            'is_mandatory': False,
+            'release_notes': 'You are on the latest DesiKart release. Future updates published in Django Admin will appear here automatically.',
+            'download_url': '',
+            'apk_download_url': '',
+            'ios_install_url': '',
+            'ota_channel': 'production',
+            'released_at': '',
+        }, request=request)
+
+    latest_tuple = AppRelease.parse_version(release.version)
+    current_tuple = AppRelease.parse_version(current_version)
+    update_available = latest_tuple > current_tuple or (
+        latest_tuple == current_tuple and current_build > 0 and release.build_number > current_build
+    )
+    download_url = (
+        release.ios_install_url
+        if platform_param == AppRelease.PLATFORM_IOS and release.ios_install_url
+        else release.apk_download_url or release.ios_install_url
+    )
+
+    return _json_ok({
+        'current_version': current_version,
+        'latest_version': release.version,
+        'build_number': release.build_number,
+        'update_available': update_available,
+        'is_mandatory': bool(release.is_mandatory and update_available),
+        'release_notes': release.release_notes or f'DesiKart v{release.version} is ready to install.',
+        'download_url': download_url,
+        'apk_download_url': release.apk_download_url,
+        'ios_install_url': release.ios_install_url,
+        'ota_channel': release.ota_channel,
+        'released_at': timezone.localtime(release.created_at).strftime('%d %b %Y'),
     }, request=request)

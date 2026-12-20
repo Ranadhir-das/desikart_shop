@@ -22,11 +22,12 @@ import { ExploreScreen } from './src/screens/ExploreScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { OrdersScreen } from './src/screens/OrdersScreen';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
 import { WishlistScreen } from './src/screens/WishlistScreen';
 import { COLORS } from './src/theme/tokens';
 
 function AppShell() {
-  const { ready, activeTab, setActiveTab, stack, popScreen } = useApp();
+  const { ready, activeTab, setActiveTab, stack, popScreen, updateInfo } = useApp();
   const { width } = useWindowDimensions();
 
   useEffect(() => {
@@ -75,6 +76,8 @@ function AppShell() {
           return <OrdersScreen />;
         case 'addresses':
           return <AddressesScreen />;
+        case 'settings':
+          return <SettingsScreen />;
       }
     }
 
@@ -87,7 +90,7 @@ function AppShell() {
           {activeTab === 'cart' ? <CartScreen /> : null}
           {activeTab === 'account' ? <AccountScreen /> : null}
         </View>
-        <BottomTabBar />
+        <BottomTabBar hasAppUpdate={Boolean(updateInfo?.update_available)} />
       </View>
     );
   };

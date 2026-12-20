@@ -75,6 +75,7 @@ from .checkout import buy_now_view, cancel_my_order, checkout_view
 from .mobile_api import (
     api_v1_address_detail,
     api_v1_addresses,
+    api_v1_app_version,
     api_v1_budget_recommendations,
     api_v1_cart,
     api_v1_cart_add,
@@ -144,6 +145,7 @@ __all__ = [
     'admin_reviews_list',
     'api_v1_address_detail',
     'api_v1_addresses',
+    'api_v1_app_version',
     'api_v1_budget_recommendations',
     'api_v1_cart',
     'api_v1_cart_add',

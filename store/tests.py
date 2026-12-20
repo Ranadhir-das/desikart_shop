@@ -2286,6 +2286,42 @@ class MobileRestApiV1Tests(StoreTestMixin, TestCase):
         after_out = self.client.get(reverse('api_v1_me'), **auth)
         self.assertEqual(after_out.status_code, 401)
 
+    def test_app_version_update_check_endpoint(self):
+        from store.models import AppRelease
+
+        # Baseline with no DB release returns up-to-date 1.0.0
+        base_res = self.client.get(
+            f"{reverse('api_v1_app_version')}?current_version=1.0.0&platform=android"
+        )
+        self.assertEqual(base_res.status_code, 200)
+        self.assertFalse(base_res.json()['update_available'])
+        self.assertEqual(base_res.json()['latest_version'], '1.0.0')
+
+        # Publishing a newer release marks older app builds as update_available
+        AppRelease.objects.create(
+            version='1.1.0',
+            build_number=2,
+            platform=AppRelease.PLATFORM_ANDROID,
+            release_notes='Floating rounded bottom nav + multi-image zoom gallery.',
+            apk_download_url='https://github.com/Ranadhir-das/desikart_shop/releases/latest/download/desikart-v1.1.0.apk',
+            is_mandatory=False,
+            is_active=True,
+        )
+
+        old_res = self.client.get(
+            f"{reverse('api_v1_app_version')}?current_version=1.0.0&platform=android"
+        )
+        old_data = old_res.json()
+        self.assertTrue(old_data['update_available'])
+        self.assertEqual(old_data['latest_version'], '1.1.0')
+        self.assertIn('desikart-v1.1.0.apk', old_data['download_url'])
+
+        # Same version & build reports up to date
+        cur_res = self.client.get(
+            f"{reverse('api_v1_app_version')}?current_version=1.1.0&build_number=2&platform=android"
+        )
+        self.assertFalse(cur_res.json()['update_available'])
+
 
 
 

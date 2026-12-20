@@ -776,3 +776,68 @@ class Coupon(models.Model):
         if self.discount_type == self.TYPE_PERCENT:
             return f'{self.code} ({self.discount_value:.0f}% OFF)'
         return f'{self.code} (₹{self.discount_value:.0f} OFF)'
+
+
+class AppRelease(models.Model):
+    """Manage direct APK / OTA mobile app releases without Play Store publishing."""
+
+    PLATFORM_ALL = 'all'
+    PLATFORM_ANDROID = 'android'
+    PLATFORM_IOS = 'ios'
+    PLATFORM_CHOICES = [
+        (PLATFORM_ALL, 'All Platforms'),
+        (PLATFORM_ANDROID, 'Android APK'),
+        (PLATFORM_IOS, 'iOS'),
+    ]
+
+    version = models.CharField(
+        max_length=32,
+        help_text='Semantic version string, e.g. 1.1.0',
+    )
+    build_number = models.PositiveIntegerField(
+        default=1,
+        help_text='Monotonically increasing build number (1, 2, 3...)',
+    )
+    platform = models.CharField(
+        max_length=16,
+        choices=PLATFORM_CHOICES,
+        default=PLATFORM_ALL,
+        db_index=True,
+    )
+    release_notes = models.TextField(
+        blank=True,
+        help_text="What's new in this update (shown inside the mobile app).",
+    )
+    apk_download_url = models.URLField(
+        max_length=500,
+        blank=True,
+        help_text='Direct Android APK link (GitHub Releases, Drive, or hosted APK URL).',
+    )
+    ios_install_url = models.URLField(
+        max_length=500,
+        blank=True,
+        help_text='Optional iOS TestFlight / direct install link.',
+    )
+    ota_channel = models.CharField(max_length=40, default='production')
+    is_mandatory = models.BooleanField(
+        default=False,
+        help_text='Prompt users strongly to install this update.',
+    )
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-build_number', '-created_at']
+
+    @staticmethod
+    def parse_version(raw):
+        parts = []
+        for token in str(raw or '0').strip().lstrip('vV').split('.'):
+            digits = ''.join(ch for ch in token if ch.isdigit())
+            parts.append(int(digits) if digits else 0)
+        while len(parts) < 3:
+            parts.append(0)
+        return tuple(parts[:3])
+
+    def __str__(self):
+        return f'DesiKart v{self.version} (build {self.build_number} · {self.platform})'

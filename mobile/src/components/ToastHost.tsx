@@ -53,7 +53,7 @@ export function ToastHost() {
 const styles = StyleSheet.create({
   pill: {
     position: 'absolute',
-    bottom: 84,
+    bottom: 92,
     left: 16,
     right: 16,
     paddingHorizontal: 14,

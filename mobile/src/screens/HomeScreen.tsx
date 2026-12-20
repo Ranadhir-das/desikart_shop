@@ -2,14 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Dimensions,
   Image,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,8 +41,9 @@ const BUDGET_PRESETS: { key: string; label: string; min?: string; max?: string }
 export function HomeScreen() {
   const { user, baseUrl, pushScreen, openExplore, hapticTap, showToast, token } = useApp();
   const insets = useSafeAreaInsets();
-  const screenWidth = Dimensions.get('window').width;
-  const heroCardWidth = Math.min(screenWidth - 28, 420);
+  const { width: winWidth } = useWindowDimensions();
+  const effectiveWidth = Platform.OS === 'web' && winWidth > 520 ? 430 : winWidth;
+  const heroCardWidth = Math.min(effectiveWidth - 28, 402);
 
   const [data, setData] = useState<HomePayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -550,7 +552,7 @@ const styles = StyleSheet.create({
   },
   scrollBody: {
     paddingTop: 14,
-    paddingBottom: 28,
+    paddingBottom: 104,
   },
   skelRow: {
     flexDirection: 'row',

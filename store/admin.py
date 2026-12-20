@@ -2,6 +2,7 @@ from django.contrib import admin
 
 from .models import (
     AdminNotification,
+    AppRelease,
     Cart,
     CartItem,
     Category,
@@ -128,6 +129,21 @@ class MobileAuthTokenAdmin(admin.ModelAdmin):
     list_display = ['user', 'device_name', 'created_at', 'last_used_at']
     search_fields = ['user__username', 'user__email', 'device_name']
     readonly_fields = ['key', 'created_at', 'last_used_at']
+
+
+@admin.register(AppRelease)
+class AppReleaseAdmin(admin.ModelAdmin):
+    list_display = [
+        'version',
+        'build_number',
+        'platform',
+        'is_mandatory',
+        'is_active',
+        'created_at',
+    ]
+    list_filter = ['platform', 'is_active', 'is_mandatory']
+    search_fields = ['version', 'release_notes', 'apk_download_url']
+    readonly_fields = ['created_at']
 
 
 @admin.register(Coupon)

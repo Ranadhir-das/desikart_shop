@@ -1,4 +1,5 @@
 import type {
+  AppVersionResponse,
   CartPayload,
   HomePayload,
   LocationLookupData,
@@ -346,6 +347,15 @@ export class DesiKartApiClient {
       method: 'POST',
       body: payload,
     });
+  }
+
+  checkAppVersion(currentVersion: string, buildNumber: number, platform: string) {
+    const sp = new URLSearchParams({
+      current_version: currentVersion,
+      build_number: String(buildNumber),
+      platform,
+    });
+    return this.request<AppVersionResponse>(`/api/v1/app/version/?${sp.toString()}`);
   }
 }
 

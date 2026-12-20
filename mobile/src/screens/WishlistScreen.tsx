@@ -257,6 +257,7 @@ const styles = StyleSheet.create({
   },
   grid: {
     padding: 14,
+    paddingBottom: 104,
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,

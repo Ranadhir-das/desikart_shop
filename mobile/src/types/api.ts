@@ -222,3 +222,18 @@ export interface LocationLookupData {
   latitude?: number;
   longitude?: number;
 }
+
+export interface AppVersionResponse {
+  ok: true;
+  current_version: string;
+  latest_version: string;
+  build_number: number;
+  update_available: boolean;
+  is_mandatory: boolean;
+  release_notes: string;
+  download_url: string;
+  apk_download_url: string;
+  ios_install_url: string;
+  ota_channel: string;
+  released_at: string;
+}

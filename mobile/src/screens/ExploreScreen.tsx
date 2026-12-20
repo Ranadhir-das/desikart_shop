@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
   },
   gridContent: {
     paddingHorizontal: 14,
-    paddingBottom: 24,
+    paddingBottom: 100,
     gap: 12,
   },
   gridRow: {
