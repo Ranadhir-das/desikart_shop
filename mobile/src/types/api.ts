@@ -65,6 +65,7 @@ export interface ProductDetailResponse {
   frequently_bought: ProductCardItem[];
   pair_with: ProductCardItem[];
   similar: ProductCardItem[];
+  more_products?: ProductCardItem[];
 }
 
 export interface HeroBannerItem {
@@ -215,12 +216,13 @@ export interface LocationLookupData {
   pincode?: string;
   city?: string;
   state?: string;
+  area?: string;
   locality?: string;
   street_address?: string;
   location_label?: string;
   delivery_estimate?: string;
-  latitude?: number;
-  longitude?: number;
+  latitude?: number | string;
+  longitude?: number | string;
 }
 
 export interface AppVersionResponse {

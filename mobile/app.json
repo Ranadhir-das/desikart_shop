@@ -1,20 +1,22 @@
 {
   "expo": {
-    "name": "DesiKart",
+    "name": "Desikart",
     "slug": "desikart-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "backgroundColor": "#141414"
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.desikart.shop",
       "buildNumber": "1",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "DesiKart uses your location to detect your delivery pincode and estimate shipping speed."
+        "NSLocationWhenInUseUsageDescription": "Desikart uses your location to detect your delivery pincode and estimate shipping speed."
       }
     },
     "android": {
@@ -22,9 +24,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#141414",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "permissions": [
         "ACCESS_COARSE_LOCATION",

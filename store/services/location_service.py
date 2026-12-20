@@ -165,16 +165,51 @@ def reverse_geocode_coordinates(raw_lat, raw_lon):
         'accept-language': 'en',
     })
     url = f'https://nominatim.openstreetmap.org/reverse?{params}'
+    data = None
     try:
-        data = _fetch_json(url, timeout=6)
+        data = _fetch_json(url, timeout=4)
     except (URLError, HTTPError, TimeoutError, OSError, ValueError) as exc:
-        logger.warning('Reverse geocoding failed for (%s, %s): %s', lat, lon, exc)
+        logger.warning('Nominatim reverse geocoding failed for (%s, %s): %s', lat, lon, exc)
+
+    # Secondary fallback (BigDataCloud free geocoder) if Nominatim is rate-limited/unreachable
+    if not isinstance(data, dict) or data.get('error'):
+        bdc_params = urlencode({
+            'latitude': f'{lat:.6f}',
+            'longitude': f'{lon:.6f}',
+            'localityLanguage': 'en',
+        })
+        bdc_url = f'https://api.bigdatacloud.net/data/reverse-geocode-client?{bdc_params}'
+        try:
+            bdc = _fetch_json(bdc_url, timeout=4)
+            if isinstance(bdc, dict) and (bdc.get('city') or bdc.get('locality') or bdc.get('principalSubdivision')):
+                area_b = (bdc.get('locality') or '').strip()
+                city_b = (bdc.get('city') or area_b).strip()
+                state_b = (bdc.get('principalSubdivision') or '').strip()
+                raw_post_b = re.sub(r'\D', '', str(bdc.get('postcode') or ''))
+                pincode_b = raw_post_b[:6] if len(raw_post_b) >= 6 else ''
+                label_b = ', '.join(p for p in (area_b or city_b, state_b) if p)
+                fallback_res = {
+                    'latitude': f'{lat:.6f}',
+                    'longitude': f'{lon:.6f}',
+                    'street_address': area_b,
+                    'area': area_b,
+                    'locality': area_b,
+                    'city': city_b,
+                    'state': state_b,
+                    'pincode': pincode_b,
+                    'location_label': label_b or city_b,
+                    'display_name': label_b or city_b,
+                    'serviceable': True,
+                    'delivery_estimate': estimate_delivery_window(pincode_b),
+                }
+                cache.set(cache_key, fallback_res, GEOCODE_CACHE_TTL)
+                return fallback_res
+        except (URLError, HTTPError, TimeoutError, OSError, ValueError) as bdc_exc:
+            logger.warning('Secondary reverse geocode failed for (%s, %s): %s', lat, lon, bdc_exc)
+
         raise LocationServiceError(
             'Could not resolve your GPS coordinates right now. Try entering your 6-digit pincode instead.'
         )
-
-    if not isinstance(data, dict) or data.get('error'):
-        raise LocationServiceError('Unable to match a street address for your current location.')
 
     addr = data.get('address') or {}
     house = (addr.get('house_number') or '').strip()
@@ -220,6 +255,7 @@ def reverse_geocode_coordinates(raw_lat, raw_lon):
         'longitude': f'{lon:.6f}',
         'street_address': street_address,
         'area': area,
+        'locality': area,
         'city': city,
         'state': state,
         'pincode': pincode,

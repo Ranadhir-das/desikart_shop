@@ -32,6 +32,7 @@ export function AddressesScreen() {
 
   // Current Location controls
   const [detectingGps, setDetectingGps] = useState(false);
+  const [gpsNotice, setGpsNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [quickPin, setQuickPin] = useState(user?.profile.zip_code || '');
   const [savingPin, setSavingPin] = useState(false);
 
@@ -73,44 +74,204 @@ export function AddressesScreen() {
     setRefreshing(false);
   };
 
+  const getReliableCoordinates = async (): Promise<{ latitude: number; longitude: number }> => {
+    if (Platform.OS === 'web') {
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        throw new Error('Browser geolocation is unavailable. Enter your 6-digit pincode instead.');
+      }
+      return new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          (pos) =>
+            resolve({
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+            }),
+          (err) =>
+            reject(
+              new Error(
+                err.code === 1
+                  ? 'Location permission was blocked in browser settings.'
+                  : 'Could not get browser GPS fix. Try entering your 6-digit pincode.'
+              )
+            ),
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+        );
+      });
+    }
+
+    const servicesEnabled = await Location.hasServicesEnabledAsync();
+    if (!servicesEnabled) {
+      throw new Error(
+        'Device GPS / Location Services is turned OFF. Turn on Location in Quick Settings and tap again.'
+      );
+    }
+
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== 'granted') {
+      throw new Error('Location permission denied. Enable Location access or enter your 6-digit pincode.');
+    }
+
+    const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('GPS_TIMEOUT')), ms);
+        promise
+          .then((val) => {
+            clearTimeout(timer);
+            resolve(val);
+          })
+          .catch((err) => {
+            clearTimeout(timer);
+            reject(err);
+          });
+      });
+
+    // Grab cached last-known position right away as a fast safety net
+    let fallbackPos: Location.LocationObject | null = null;
+    try {
+      fallbackPos = await Location.getLastKnownPositionAsync({ maxAge: 300000 });
+    } catch {
+      fallbackPos = null;
+    }
+
+    // 1. Try Balanced accuracy with 8s timeout
+    try {
+      const live = await withTimeout(
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+        8000
+      );
+      return { latitude: live.coords.latitude, longitude: live.coords.longitude };
+    } catch {
+      // 2. Indoors GPS fallback: Lowest (fast Wi-Fi / cell triangulation) with 5s timeout
+      try {
+        const coarse = await withTimeout(
+          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Lowest }),
+          5000
+        );
+        return { latitude: coarse.coords.latitude, longitude: coarse.coords.longitude };
+      } catch {
+        if (fallbackPos?.coords) {
+          return {
+            latitude: fallbackPos.coords.latitude,
+            longitude: fallbackPos.coords.longitude,
+          };
+        }
+        throw new Error(
+          'Unable to lock GPS indoors right now. Step near a window or enter your 6-digit pincode.'
+        );
+      }
+    }
+  };
+
   const handleDetectGps = async () => {
     setDetectingGps(true);
+    setGpsNotice(null);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        showToast('Location permission denied. Enter your 6-digit pincode instead.', 'danger');
-        return;
+      const { latitude, longitude } = await getReliableCoordinates();
+
+      let detectedPin = '';
+      let detectedCity = '';
+      let detectedState = '';
+      let detectedStreet = '';
+      let detectedLabel = '';
+
+      // 1. Primary: Backend Nominatim + BigDataCloud geocoder
+      try {
+        const geo = await api.reverseGeocode(latitude, longitude);
+        const loc = geo.location;
+        detectedPin = (loc.pincode || '').replace(/\D/g, '').slice(0, 6);
+        detectedCity = (loc.city || '').trim();
+        detectedState = (loc.state || '').trim();
+        detectedStreet = (loc.street_address || loc.area || loc.locality || '').trim();
+        detectedLabel = (loc.location_label || loc.area || loc.locality || detectedCity).trim();
+      } catch {
+        // Fall through to native on-device geocoder below
       }
-      const pos = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      const { latitude, longitude } = pos.coords;
-      const geo = await api.reverseGeocode(latitude, longitude);
-      const loc = geo.location;
+
+      // 2. Fallback / Enrichment: Native Android / iOS on-device Geocoder
+      if (Platform.OS !== 'web' && (!detectedCity || !detectedPin)) {
+        try {
+          const nativePlaces = await Location.reverseGeocodeAsync({ latitude, longitude });
+          const place = nativePlaces?.[0];
+          if (place) {
+            if (!detectedPin && place.postalCode) {
+              detectedPin = place.postalCode.replace(/\D/g, '').slice(0, 6);
+            }
+            if (!detectedCity) {
+              detectedCity = (place.city || place.subregion || place.district || '').trim();
+            }
+            if (!detectedState) {
+              detectedState = (place.region || '').trim();
+            }
+            if (!detectedStreet) {
+              const parts = [place.name, place.street, place.district, place.subregion].filter(
+                (p): p is string => Boolean(p && p.trim())
+              );
+              detectedStreet = Array.from(new Set(parts)).join(', ');
+            }
+            if (!detectedLabel) {
+              detectedLabel = [place.district || place.city, place.region]
+                .filter(Boolean)
+                .join(', ');
+            }
+          }
+        } catch {
+          // Ignore native geocoder errors if backend already gave partial data
+        }
+      }
+
+      // 3. If we got a 6-digit pincode but still lack official City/State, enrich via India Post API
+      if (detectedPin.length === 6 && (!detectedCity || !detectedState)) {
+        try {
+          const pinRes = await api.lookupPincode(detectedPin);
+          if (!detectedCity && pinRes.location.city) detectedCity = pinRes.location.city;
+          if (!detectedState && pinRes.location.state) detectedState = pinRes.location.state;
+          if (!detectedLabel && pinRes.location.location_label) {
+            detectedLabel = pinRes.location.location_label;
+          }
+        } catch {
+          // Best-effort enrichment
+        }
+      }
+
+      if (!detectedCity && !detectedPin && !detectedStreet) {
+        throw new Error(
+          'GPS coordinates found, but street lookup returned no city. Please enter your 6-digit pincode.'
+        );
+      }
 
       const saved = await api.saveLocation({
-        city: loc.city,
-        state: loc.state,
-        zip_code: loc.pincode,
-        location_label: loc.location_label || loc.locality || loc.city,
+        city: detectedCity,
+        state: detectedState,
+        zip_code: detectedPin,
+        location_label: detectedLabel || detectedCity || detectedPin,
         latitude,
         longitude,
       });
       setUserState(saved.user);
-      if (loc.pincode) setQuickPin(loc.pincode);
 
-      // Also pre-fill form fields for fast saving
-      if (loc.pincode) setZipCode(loc.pincode);
-      if (loc.city) setCity(loc.city);
-      if (loc.state) setStateName(loc.state);
-      if (loc.street_address && !street) setStreet(loc.street_address);
+      // Populate form fields cleanly and open the form so user can save with 1 tap
+      if (detectedPin) {
+        setQuickPin(detectedPin);
+        setZipCode(detectedPin);
+      }
+      if (detectedCity) setCity(detectedCity);
+      if (detectedState) setStateName(detectedState);
+      if (detectedStreet) setStreet(detectedStreet);
       setCoords({ lat: latitude, lon: longitude });
+      setShowForm(true);
 
+      const summary = [detectedCity, detectedState, detectedPin].filter(Boolean).join(', ');
+      setGpsNotice({
+        tone: 'success',
+        text: `Detected: ${summary}. Review your street details below and tap Save Address.`,
+      });
       hapticTap('success');
-      showToast(`Location set to ${loc.city || loc.pincode || 'your GPS spot'}`, 'success');
+      showToast(`Location updated: ${detectedCity || detectedPin}`, 'success');
     } catch (err: any) {
       hapticTap('warning');
-      showToast(err?.message || 'Could not detect GPS location', 'danger');
+      const msg = err?.message || 'Could not detect GPS location. Enter your 6-digit pincode instead.';
+      setGpsNotice({ tone: 'error', text: msg });
+      showToast(msg, 'danger');
     } finally {
       setDetectingGps(false);
     }
@@ -282,6 +443,29 @@ export function AddressesScreen() {
               {detectingGps ? 'Detecting Current Location...' : 'Use Current GPS Location'}
             </Text>
           </Pressable>
+
+          {gpsNotice ? (
+            <View
+              style={[
+                styles.gpsNoticeBox,
+                gpsNotice.tone === 'error' ? styles.gpsNoticeErr : styles.gpsNoticeOk,
+              ]}
+            >
+              <Ionicons
+                name={gpsNotice.tone === 'error' ? 'alert-circle' : 'checkmark-circle'}
+                size={15}
+                color={gpsNotice.tone === 'error' ? COLORS.danger : COLORS.emerald}
+              />
+              <Text
+                style={[
+                  styles.gpsNoticeText,
+                  { color: gpsNotice.tone === 'error' ? COLORS.danger : COLORS.emerald },
+                ]}
+              >
+                {gpsNotice.text}
+              </Text>
+            </View>
+          ) : null}
 
           <View style={styles.pinBar}>
             <TextInput
@@ -602,6 +786,29 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: COLORS.cobalt,
+  },
+  gpsNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+  },
+  gpsNoticeOk: {
+    backgroundColor: COLORS.emeraldSoft,
+    borderColor: '#BBF7D0',
+  },
+  gpsNoticeErr: {
+    backgroundColor: COLORS.dangerSoft,
+    borderColor: '#FECACA',
+  },
+  gpsNoticeText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
   },
   pinBar: {
     flexDirection: 'row',

@@ -341,7 +341,7 @@ export function SettingsScreen() {
 
         {/* 4. About Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>About DesiKart Mobile</Text>
+          <Text style={styles.cardTitle}>About Desikart</Text>
           <View style={styles.aboutRow}>
             <Text style={styles.aboutLabel}>App Version</Text>
             <Text style={styles.aboutVal}>

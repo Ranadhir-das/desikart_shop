@@ -37,6 +37,8 @@ mobile/dist/
 mobile/web-build/
 mobile/android/
 mobile/ios/
+mobile/android-keystore/
+mobile/releases/*.apk
 mobile/*.jks
 mobile/*.p8
 mobile/*.p12

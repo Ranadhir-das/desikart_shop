@@ -730,6 +730,28 @@ def api_v1_product_detail(request, product_id):
         exclude_products=list(fbt) + list(pair_with),
     )
 
+    shown_ids = {product.id} | {p.id for p in fbt} | {p.id for p in pair_with} | {p.id for p in similar}
+    more_products = list(
+        Product.objects.in_stock()
+        .select_related('category')
+        .prefetch_related('gallery_images', 'variants')
+        .with_rating_stats()
+        .exclude(id__in=shown_ids)
+        .order_by('-created_at')[:8]
+    )
+    if len(more_products) < 6:
+        extra_ids = shown_ids | {p.id for p in more_products}
+        fallback_more = list(
+            Product.objects.in_stock()
+            .select_related('category')
+            .prefetch_related('gallery_images', 'variants')
+            .with_rating_stats()
+            .exclude(id=product.id)
+            .exclude(id__in={p.id for p in more_products})
+            .order_by('-created_at')[: 8 - len(more_products)]
+        )
+        more_products.extend(fallback_more)
+
     star_counts = dict(
         product.reviews.values('stars').annotate(c=Count('id')).values_list('stars', 'c')
     )
@@ -807,6 +829,7 @@ def api_v1_product_detail(request, product_id):
         'frequently_bought': [_serialize_product_card(request, p, wishlist_ids) for p in fbt],
         'pair_with': [_serialize_product_card(request, p, wishlist_ids) for p in pair_with],
         'similar': [_serialize_product_card(request, p, wishlist_ids) for p in similar],
+        'more_products': [_serialize_product_card(request, p, wishlist_ids) for p in more_products],
     }, request=request)
 
 

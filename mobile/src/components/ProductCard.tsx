@@ -12,7 +12,11 @@ interface ProductCardProps {
   onPress: () => void;
 }
 
-export function ProductCard({ item, width, onPress }: ProductCardProps) {
+export const ProductCard = React.memo(function ProductCard({
+  item,
+  width,
+  onPress,
+}: ProductCardProps) {
   const { addToCart, toggleWishlist, wishlistIds, hapticTap } = useApp();
   const isSaved = wishlistIds.has(item.id) || item.wishlisted;
 
@@ -159,7 +163,7 @@ export function ProductCard({ item, width, onPress }: ProductCardProps) {
       </Pressable>
     </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   outer: {

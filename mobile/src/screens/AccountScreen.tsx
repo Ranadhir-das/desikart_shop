@@ -335,7 +335,7 @@ export function AccountScreen() {
         ) : null}
 
         <Text style={styles.footerCredit}>
-          DesiKart Mobile v{APP_VERSION} • Built by Ranadhir
+          Desikart v{APP_VERSION} • Built by Ranadhir
         </Text>
         <View style={{ height: 100 }} />
       </ScrollView>

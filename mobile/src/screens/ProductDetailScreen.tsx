@@ -16,10 +16,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '../api/client';
+import { AnimatedPressable } from '../components/AnimatedPressable';
 import { ProductCard } from '../components/ProductCard';
 import { useApp } from '../context/AppContext';
 import { COLORS, formatINR, RADIUS } from '../theme/tokens';
-import type { ProductDetailResponse, ProductVariantItem } from '../types/api';
+import type { ProductCardItem, ProductDetailResponse, ProductVariantItem } from '../types/api';
 
 function GalleryPhoto({
   uri,
@@ -82,6 +83,7 @@ export function ProductDetailScreen({ productId }: { productId: number }) {
     popScreen,
     pushScreen,
     resetToTab,
+    openExplore,
     addToCart,
     toggleWishlist,
     wishlistIds,
@@ -116,6 +118,12 @@ export function ProductDetailScreen({ productId }: { productId: number }) {
   const [reviewText, setReviewText] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
 
+  // Explore More 2-column shop grid below recommendations
+  const [moreProducts, setMoreProducts] = useState<ProductCardItem[]>([]);
+  const [morePage, setMorePage] = useState(1);
+  const [moreHasNext, setMoreHasNext] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+
   const loadDetail = useCallback(async () => {
     setLoading(true);
     try {
@@ -129,12 +137,49 @@ export function ProductDetailScreen({ productId }: { productId: number }) {
       } else {
         setSelectedVariant(null);
       }
+
+      if (res.more_products && res.more_products.length > 0) {
+        setMoreProducts(res.more_products);
+        setMorePage(1);
+        setMoreHasNext(true);
+      } else {
+        // Fallback if backend hasn't deployed more_products yet
+        api
+          .getProducts({ page: 1 })
+          .then((cat) => {
+            setMoreProducts(cat.items.filter((i) => i.id !== productId));
+            setMorePage(1);
+            setMoreHasNext(cat.has_next);
+          })
+          .catch(() => {});
+      }
     } catch (err: any) {
       showToast(err?.message || 'Could not load product details', 'danger');
     } finally {
       setLoading(false);
     }
   }, [productId, showToast]);
+
+  const handleLoadMoreCatalog = async () => {
+    if (loadingMore || !moreHasNext) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = morePage + 1;
+      const res = await api.getProducts({ page: nextPage });
+      setMoreProducts((prev) => {
+        const existing = new Set(prev.map((p) => p.id));
+        existing.add(productId);
+        const added = res.items.filter((p) => !existing.has(p.id));
+        return [...prev, ...added];
+      });
+      setMorePage(nextPage);
+      setMoreHasNext(res.has_next);
+    } catch {
+      setMoreHasNext(false);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     loadDetail();
@@ -656,8 +701,31 @@ export function ProductDetailScreen({ productId }: { productId: number }) {
               </View>
             </View>
 
-            {/* Frequently Bought Together / Pair It With */}
-            {(data.frequently_bought.length > 0 || data.pair_with.length > 0) ? (
+            {/* 1. Similar Products (FIRST) */}
+            {data.similar.length > 0 ? (
+              <View style={styles.shelfWrap}>
+                <Text style={styles.shelfTitle}>
+                  SIMILAR <Text style={{ color: COLORS.goldInk }}>PRODUCTS</Text>
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.shelfList}
+                >
+                  {data.similar.map((item) => (
+                    <ProductCard
+                      key={item.id}
+                      item={item}
+                      width={154}
+                      onPress={() => pushScreen({ name: 'product', productId: item.id })}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
+
+            {/* 2. Pair It With / Frequently Bought Together (SECOND) */}
+            {data.frequently_bought.length > 0 || data.pair_with.length > 0 ? (
               <View style={styles.shelfWrap}>
                 <Text style={styles.shelfTitle}>
                   {data.frequently_bought.length > 0 ? 'FREQUENTLY BOUGHT ' : 'PAIR IT '}
@@ -684,54 +752,80 @@ export function ProductDetailScreen({ productId }: { productId: number }) {
               </View>
             ) : null}
 
-            {/* Similar Products */}
-            {data.similar.length > 0 ? (
-              <View style={styles.shelfWrap}>
-                <Text style={styles.shelfTitle}>
-                  SIMILAR <Text style={{ color: COLORS.goldInk }}>PRODUCTS</Text>
-                </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.shelfList}
-                >
-                  {data.similar.map((item) => (
-                    <ProductCard
-                      key={item.id}
-                      item={item}
-                      width={154}
-                      onPress={() => pushScreen({ name: 'product', productId: item.id })}
-                    />
+            {/* 3. Explore More Products — Full 2-Column Shop Grid (THIRD) */}
+            {moreProducts.length > 0 ? (
+              <View style={styles.moreWrap}>
+                <View style={styles.moreHead}>
+                  <Text style={styles.shelfTitleInline}>
+                    MORE FROM <Text style={{ color: COLORS.goldInk }}>DESIKART</Text>
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      hapticTap('light');
+                      openExplore({});
+                    }}
+                    style={styles.viewAllPill}
+                  >
+                    <Text style={styles.viewAllText}>VIEW ALL</Text>
+                  </Pressable>
+                </View>
+
+                <View style={styles.moreGrid}>
+                  {moreProducts.map((item) => (
+                    <View key={`more-${item.id}`} style={styles.moreGridItem}>
+                      <ProductCard
+                        item={item}
+                        onPress={() => pushScreen({ name: 'product', productId: item.id })}
+                      />
+                    </View>
                   ))}
-                </ScrollView>
+                </View>
+
+                {moreHasNext ? (
+                  <Pressable
+                    onPress={handleLoadMoreCatalog}
+                    disabled={loadingMore}
+                    style={styles.loadMoreBtn}
+                  >
+                    {loadingMore ? (
+                      <ActivityIndicator size="small" color={COLORS.obsidian} />
+                    ) : (
+                      <Text style={styles.loadMoreText}>Load More Products</Text>
+                    )}
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
           </ScrollView>
 
           {/* Sticky Bottom Flipkart-Grade Conversion Bar */}
           <View style={[styles.stickyBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-            <Pressable
-              onPress={handleAddToCart}
-              disabled={!canBuy || adding}
-              style={[styles.btnCart, !canBuy && styles.btnDisabled]}
-            >
-              {adding ? (
-                <ActivityIndicator size="small" color={COLORS.white} />
-              ) : (
-                <>
-                  <Ionicons name="cart-outline" size={18} color={COLORS.white} />
-                  <Text style={styles.btnCartText}>Add to Cart</Text>
-                </>
-              )}
-            </Pressable>
-            <Pressable
-              onPress={handleBuyNow}
-              disabled={!canBuy}
-              style={[styles.btnBuy, !canBuy && styles.btnDisabled]}
-            >
-              <Ionicons name="flash" size={17} color={COLORS.obsidian} />
-              <Text style={styles.btnBuyText}>Buy Now</Text>
-            </Pressable>
+            <View style={{ flex: 1 }}>
+              <AnimatedPressable
+                onPress={handleAddToCart}
+                disabled={!canBuy || adding}
+                style={[styles.btnCart, !canBuy && styles.btnDisabled]}
+              >
+                {adding ? (
+                  <ActivityIndicator size="small" color={COLORS.white} />
+                ) : (
+                  <>
+                    <Ionicons name="cart-outline" size={18} color={COLORS.white} />
+                    <Text style={styles.btnCartText}>Add to Cart</Text>
+                  </>
+                )}
+              </AnimatedPressable>
+            </View>
+            <View style={{ flex: 1 }}>
+              <AnimatedPressable
+                onPress={handleBuyNow}
+                disabled={!canBuy}
+                style={[styles.btnBuy, !canBuy && styles.btnDisabled]}
+              >
+                <Ionicons name="flash" size={17} color={COLORS.obsidian} />
+                <Text style={styles.btnBuyText}>Buy Now</Text>
+              </AnimatedPressable>
+            </View>
           </View>
         </>
       )}
@@ -1217,9 +1311,56 @@ const styles = StyleSheet.create({
   revDate: { fontSize: 11, color: COLORS.inkMuted },
   revBody: { fontSize: 13, color: COLORS.inkSecondary, lineHeight: 19 },
   emptyRev: { fontSize: 13, color: COLORS.inkMuted },
-  shelfWrap: { marginTop: 14, gap: 10 },
+  shelfWrap: { marginTop: 18, gap: 10 },
   shelfTitle: { paddingHorizontal: 14, fontSize: 15.5, fontWeight: '900', color: COLORS.obsidian },
+  shelfTitleInline: { fontSize: 15.5, fontWeight: '900', color: COLORS.obsidian },
   shelfList: { paddingHorizontal: 14, gap: 10 },
+  moreWrap: {
+    marginTop: 22,
+    paddingHorizontal: 14,
+    gap: 12,
+  },
+  moreHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  viewAllPill: {
+    backgroundColor: COLORS.gold,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: RADIUS.xs,
+  },
+  viewAllText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: COLORS.obsidian,
+    letterSpacing: 0.4,
+  },
+  moreGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 14,
+  },
+  moreGridItem: {
+    width: '48.2%',
+  },
+  loadMoreBtn: {
+    height: 44,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  loadMoreText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.obsidian,
+  },
   stickyBar: {
     flexDirection: 'row',
     gap: 10,
@@ -1230,7 +1371,7 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
   },
   btnCart: {
-    flex: 1,
+    width: '100%',
     height: 48,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.obsidian,
@@ -1241,7 +1382,7 @@ const styles = StyleSheet.create({
   },
   btnCartText: { color: COLORS.white, fontSize: 14, fontWeight: '800' },
   btnBuy: {
-    flex: 1,
+    width: '100%',
     height: 48,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.gold,

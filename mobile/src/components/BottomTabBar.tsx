@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RootTab, useApp } from '../context/AppContext';
@@ -21,16 +21,73 @@ const TABS: {
 
 export const FLOATING_TAB_CLEARANCE = 96;
 
+function FloatingTabItem({
+  tab,
+  isActive,
+  badgeCount,
+  showUpdateDot,
+  onSelect,
+}: {
+  tab: (typeof TABS)[number];
+  isActive: boolean;
+  badgeCount: number;
+  showUpdateDot: boolean;
+  onSelect: () => void;
+}) {
+  const scale = useRef(new Animated.Value(1)).current;
+
+  const animateTap = () => {
+    Animated.sequence([
+      Animated.spring(scale, { toValue: 0.9, useNativeDriver: true, speed: 55, bounciness: 2 }),
+      Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 8 }),
+    ]).start();
+    onSelect();
+  };
+
+  return (
+    <Animated.View style={[styles.tabWrap, { transform: [{ scale }] }]}>
+      <Pressable
+        onPress={animateTap}
+        style={[styles.tabBtn, isActive && styles.tabBtnActive]}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: isActive }}
+      >
+        <View style={styles.iconWrap}>
+          <Ionicons
+            name={isActive ? tab.activeIcon : tab.icon}
+            size={20}
+            color={isActive ? COLORS.obsidian : COLORS.inkMuted}
+          />
+          {badgeCount > 0 ? (
+            <View
+              style={[
+                styles.badge,
+                tab.key === 'cart' ? styles.badgeGold : styles.badgeCobalt,
+              ]}
+            >
+              <Text style={[styles.badgeText, tab.key === 'cart' && styles.badgeGoldText]}>
+                {badgeCount > 99 ? '99+' : badgeCount}
+              </Text>
+            </View>
+          ) : showUpdateDot ? (
+            <View style={styles.updateDot} />
+          ) : null}
+        </View>
+        <Text style={[styles.label, isActive && styles.labelActive]} numberOfLines={1}>
+          {tab.label}
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 export function BottomTabBar({ hasAppUpdate = false }: { hasAppUpdate?: boolean }) {
   const { activeTab, resetToTab, cartCount, wishlistIds, hapticTap } = useApp();
   const insets = useSafeAreaInsets();
   const bottomOffset = Math.max(insets.bottom, 10);
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.floatingWrap, { bottom: bottomOffset }]}
-    >
+    <View pointerEvents="box-none" style={[styles.floatingWrap, { bottom: bottomOffset }]}>
       <View style={styles.dock}>
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
@@ -39,40 +96,17 @@ export function BottomTabBar({ hasAppUpdate = false }: { hasAppUpdate?: boolean 
           const showUpdateDot = tab.key === 'account' && hasAppUpdate;
 
           return (
-            <Pressable
+            <FloatingTabItem
               key={tab.key}
-              onPress={() => {
+              tab={tab}
+              isActive={isActive}
+              badgeCount={badgeCount}
+              showUpdateDot={showUpdateDot}
+              onSelect={() => {
                 hapticTap('light');
                 resetToTab(tab.key);
               }}
-              style={({ pressed }) => [
-                styles.tabBtn,
-                isActive && styles.tabBtnActive,
-                pressed && styles.tabBtnPressed,
-              ]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-            >
-              <View style={styles.iconWrap}>
-                <Ionicons
-                  name={isActive ? tab.activeIcon : tab.icon}
-                  size={20}
-                  color={isActive ? COLORS.gold : '#A1A7B3'}
-                />
-                {badgeCount > 0 ? (
-                  <View style={[styles.badge, tab.key === 'cart' ? styles.badgeGold : styles.badgeCobalt]}>
-                    <Text style={[styles.badgeText, tab.key === 'cart' && styles.badgeGoldText]}>
-                      {badgeCount > 99 ? '99+' : badgeCount}
-                    </Text>
-                  </View>
-                ) : showUpdateDot ? (
-                  <View style={styles.updateDot} />
-                ) : null}
-              </View>
-              <Text style={[styles.label, isActive && styles.labelActive]} numberOfLines={1}>
-                {tab.label}
-              </Text>
-            </Pressable>
+            />
           );
         })}
       </View>
@@ -92,9 +126,9 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 64,
     borderRadius: 32,
-    backgroundColor: COLORS.obsidian,
+    backgroundColor: 'rgba(255, 255, 255, 0.97)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: COLORS.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -102,21 +136,23 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     ...Platform.select({
       ios: {
-        shadowColor: '#0A0B0D',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.28,
-        shadowRadius: 20,
+        shadowColor: '#111827',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.12,
+        shadowRadius: 18,
       },
       android: {
-        elevation: 12,
+        elevation: 10,
       },
       default: {
-        boxShadow: '0 10px 28px rgba(10, 11, 13, 0.26)',
+        boxShadow: '0 8px 26px rgba(17, 24, 39, 0.12)',
       },
     }),
   },
-  tabBtn: {
+  tabWrap: {
     flex: 1,
+  },
+  tabBtn: {
     height: 50,
     borderRadius: 25,
     alignItems: 'center',
@@ -124,10 +160,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tabBtnActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  tabBtnPressed: {
-    opacity: 0.8,
+    backgroundColor: '#FFF5CC',
   },
   iconWrap: {
     position: 'relative',
@@ -147,7 +180,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
     borderWidth: 1.5,
-    borderColor: COLORS.obsidian,
+    borderColor: COLORS.white,
   },
   badgeGold: {
     backgroundColor: COLORS.gold,
@@ -170,18 +203,18 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: COLORS.gold,
+    backgroundColor: COLORS.cobalt,
     borderWidth: 1.5,
-    borderColor: COLORS.obsidian,
+    borderColor: COLORS.white,
   },
   label: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#A1A7B3',
+    color: COLORS.inkMuted,
     letterSpacing: 0.1,
   },
   labelActive: {
-    color: COLORS.white,
+    color: COLORS.obsidian,
     fontWeight: '800',
   },
 });
