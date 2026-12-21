@@ -1309,7 +1309,7 @@ def api_v1_app_version(request):
             'build_number': 1,
             'update_available': False,
             'is_mandatory': False,
-            'release_notes': 'You are on the latest DesiKart release. Future updates published in Django Admin will appear here automatically.',
+            'release_notes': 'You are on the latest Desikart release. Check back here anytime for new features and improvements.',
             'download_url': '',
             'apk_download_url': '',
             'ios_install_url': '',

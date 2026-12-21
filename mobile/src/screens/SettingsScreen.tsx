@@ -9,15 +9,14 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DEFAULT_API_BASE_URL } from '../api/client';
 import {
   APP_BUILD_NUMBER,
   APP_DISTRIBUTION_CHANNEL,
+  APP_NAME,
   APP_VERSION,
 } from '../config/appInfo';
 import { useApp } from '../context/AppContext';
@@ -27,8 +26,6 @@ export function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const {
     popScreen,
-    baseUrl,
-    setServerBaseUrl,
     hapticsEnabled,
     setHapticsEnabled,
     autoCheckUpdates,
@@ -42,12 +39,7 @@ export function SettingsScreen() {
     hapticTap,
   } = useApp();
 
-  const [customUrl, setCustomUrl] = useState(baseUrl);
   const [syncingData, setSyncingData] = useState(false);
-
-  useEffect(() => {
-    setCustomUrl(baseUrl);
-  }, [baseUrl]);
 
   useEffect(() => {
     if (!updateInfo) {
@@ -58,10 +50,7 @@ export function SettingsScreen() {
   const handleOpenUpdateLink = async () => {
     const target = updateInfo?.download_url || updateInfo?.apk_download_url || '';
     if (!target) {
-      showToast(
-        'No APK download URL attached yet. Add one in Django Admin → App Releases.',
-        'danger'
-      );
+      showToast('Update package is being prepared. Please check back shortly.', 'danger');
       return;
     }
     try {
@@ -77,26 +66,16 @@ export function SettingsScreen() {
     }
   };
 
-  const handleApplyServer = async (url: string) => {
-    const clean = url.trim();
-    if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-      showToast('URL must start with http:// or https://', 'danger');
-      return;
-    }
-    await setServerBaseUrl(clean);
-    setCustomUrl(clean);
-  };
-
   const handleSyncNow = async () => {
     setSyncingData(true);
     await Promise.all([refreshUserAndBag(), checkForUpdates(true)]);
     setSyncingData(false);
     hapticTap('success');
-    showToast('App data refreshed from server', 'success');
+    showToast('App data refreshed', 'success');
   };
 
   const platformLabel =
-    Platform.OS === 'android' ? 'Android' : Platform.OS === 'ios' ? 'iOS' : 'Web Preview';
+    Platform.OS === 'android' ? 'Android' : Platform.OS === 'ios' ? 'iOS' : 'Web';
   const hasUpdate = Boolean(updateInfo?.update_available);
 
   return (
@@ -107,7 +86,7 @@ export function SettingsScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>Settings</Text>
-          <Text style={styles.headerSub}>In-app updates, server & preferences</Text>
+          <Text style={styles.headerSub}>App updates &amp; preferences</Text>
         </View>
       </View>
 
@@ -126,8 +105,8 @@ export function SettingsScreen() {
               <Ionicons name="cloud-download-outline" size={18} color={COLORS.cobalt} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>In-App Updates</Text>
-              <Text style={styles.cardSub}>Direct release channel (no Play Store needed)</Text>
+              <Text style={styles.cardTitle}>App Updates</Text>
+              <Text style={styles.cardSub}>Keep {APP_NAME} fresh with the latest features</Text>
             </View>
             <View style={[styles.statusPill, hasUpdate ? styles.statusGold : styles.statusGreen]}>
               <Text
@@ -169,7 +148,7 @@ export function SettingsScreen() {
               </View>
 
               <Text style={styles.updateTitle}>
-                DesiKart v{updateInfo.latest_version} (Build {updateInfo.build_number})
+                {APP_NAME} v{updateInfo.latest_version} (Build {updateInfo.build_number})
               </Text>
               <Text style={styles.updateNotes}>{updateInfo.release_notes}</Text>
 
@@ -178,22 +157,23 @@ export function SettingsScreen() {
                 style={({ pressed }) => [styles.installBtn, pressed && { opacity: 0.88 }]}
               >
                 <Ionicons name="download-outline" size={17} color={COLORS.obsidian} />
-                <Text style={styles.installBtnText}>Download & Install Update</Text>
+                <Text style={styles.installBtnText}>Download &amp; Install Update</Text>
               </Pressable>
 
               <Text style={styles.sideloadHint}>
-                Downloads the latest signed APK directly. On Android, tap the downloaded file to
-                update in place.
+                Downloads the official signed {APP_NAME} update directly. Tap the downloaded file to
+                install in place.
               </Text>
             </View>
           ) : (
             <View style={styles.upToDateBox}>
               <Ionicons name="checkmark-circle" size={19} color={COLORS.emerald} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.upToDateTitle}>DesiKart v{APP_VERSION} is up to date</Text>
+                <Text style={styles.upToDateTitle}>
+                  {APP_NAME} v{APP_VERSION} is up to date
+                </Text>
                 <Text style={styles.upToDateSub}>
-                  {updateInfo?.release_notes ||
-                    'Future direct APK releases published in Django Admin will appear here.'}
+                  You are running the latest version of {APP_NAME}.
                   {lastUpdateCheckedAt ? ` · Checked ${lastUpdateCheckedAt}` : ''}
                 </Text>
               </View>
@@ -220,7 +200,7 @@ export function SettingsScreen() {
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Auto-check on app launch</Text>
-              <Text style={styles.rowSub}>Notify automatically when a new build is live</Text>
+              <Text style={styles.rowSub}>Notify automatically when a new update is ready</Text>
             </View>
             <Switch
               value={autoCheckUpdates}
@@ -231,15 +211,6 @@ export function SettingsScreen() {
               trackColor={{ false: COLORS.borderStrong, true: COLORS.cobalt }}
               thumbColor={COLORS.white}
             />
-          </View>
-
-          <View style={styles.tipBox}>
-            <Ionicons name="information-circle-outline" size={16} color={COLORS.cobalt} />
-            <Text style={styles.tipText}>
-              Admin tip: Publish future updates from{' '}
-              <Text style={styles.tipBold}>Django Admin → App Releases</Text> with your new version
-              number &amp; APK download link.
-            </Text>
           </View>
         </View>
 
@@ -270,8 +241,8 @@ export function SettingsScreen() {
             style={({ pressed }) => [styles.actionRow, pressed && { opacity: 0.7 }]}
           >
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Refresh Synced Data</Text>
-              <Text style={styles.rowSub}>Re-sync profile, cart, wishlist &amp; release status</Text>
+              <Text style={styles.rowTitle}>Refresh Account &amp; Bag</Text>
+              <Text style={styles.rowSub}>Sync latest profile, cart, wishlist &amp; updates</Text>
             </View>
             {syncingData ? (
               <ActivityIndicator size="small" color={COLORS.cobalt} />
@@ -281,67 +252,9 @@ export function SettingsScreen() {
           </Pressable>
         </View>
 
-        {/* 3. Backend Server Connection */}
+        {/* 3. About Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Backend API Server</Text>
-          <Text style={styles.cardSub}>
-            Connect to live PythonAnywhere or switch to your local Django server during development.
-          </Text>
-
-          <View style={styles.presetRow}>
-            <Pressable
-              onPress={() => handleApplyServer(DEFAULT_API_BASE_URL)}
-              style={[
-                styles.presetBtn,
-                baseUrl === DEFAULT_API_BASE_URL && styles.presetBtnActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.presetText,
-                  baseUrl === DEFAULT_API_BASE_URL && styles.presetTextActive,
-                ]}
-              >
-                Live PythonAnywhere
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => handleApplyServer('http://127.0.0.1:8000')}
-              style={[
-                styles.presetBtn,
-                baseUrl === 'http://127.0.0.1:8000' && styles.presetBtnActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.presetText,
-                  baseUrl === 'http://127.0.0.1:8000' && styles.presetTextActive,
-                ]}
-              >
-                Local (127.0.0.1)
-              </Text>
-            </Pressable>
-          </View>
-
-          <View style={styles.customRow}>
-            <TextInput
-              value={customUrl}
-              onChangeText={setCustomUrl}
-              placeholder="https://desikart2.pythonanywhere.com"
-              placeholderTextColor={COLORS.inkMuted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.urlInput}
-            />
-            <Pressable onPress={() => handleApplyServer(customUrl)} style={styles.saveUrlBtn}>
-              <Text style={styles.saveUrlText}>Save</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* 4. About Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>About Desikart</Text>
+          <Text style={styles.cardTitle}>About {APP_NAME}</Text>
           <View style={styles.aboutRow}>
             <Text style={styles.aboutLabel}>App Version</Text>
             <Text style={styles.aboutVal}>
@@ -351,12 +264,6 @@ export function SettingsScreen() {
           <View style={styles.aboutRow}>
             <Text style={styles.aboutLabel}>Release Channel</Text>
             <Text style={styles.aboutVal}>{APP_DISTRIBUTION_CHANNEL}</Text>
-          </View>
-          <View style={styles.aboutRow}>
-            <Text style={styles.aboutLabel}>Active Server</Text>
-            <Text style={styles.aboutVal} numberOfLines={1}>
-              {baseUrl.replace(/^https?:\/\//, '')}
-            </Text>
           </View>
           <View style={styles.aboutRow}>
             <Text style={styles.aboutLabel}>Built By</Text>
@@ -607,77 +514,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: COLORS.inkMuted,
     marginTop: 1,
-  },
-  tipBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 7,
-    backgroundColor: COLORS.cobaltSoft,
-    borderRadius: RADIUS.sm,
-    padding: 10,
-  },
-  tipText: {
-    flex: 1,
-    fontSize: 11.5,
-    color: COLORS.cobaltDark,
-    lineHeight: 16,
-  },
-  tipBold: {
-    fontWeight: '800',
-  },
-  presetRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  presetBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-  },
-  presetBtnActive: {
-    backgroundColor: COLORS.obsidian,
-    borderColor: COLORS.obsidian,
-  },
-  presetText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-  },
-  presetTextActive: {
-    color: COLORS.white,
-  },
-  customRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  urlInput: {
-    flex: 1,
-    minWidth: 0,
-    height: 42,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 12,
-    fontSize: 13,
-    color: COLORS.obsidian,
-  },
-  saveUrlBtn: {
-    height: 42,
-    paddingHorizontal: 16,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.cobalt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveUrlText: {
-    color: COLORS.white,
-    fontSize: 13,
-    fontWeight: '800',
   },
   aboutRow: {
     flexDirection: 'row',

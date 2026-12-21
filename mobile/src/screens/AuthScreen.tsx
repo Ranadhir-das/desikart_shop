@@ -23,7 +23,7 @@ interface AuthScreenProps {
 
 export function AuthScreen({ initialMode = 'login' }: AuthScreenProps) {
   const insets = useSafeAreaInsets();
-  const { loginWithCredentials, registerAccount, popScreen, baseUrl, hapticTap } = useApp();
+  const { loginWithCredentials, registerAccount, popScreen, hapticTap } = useApp();
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [identifier, setIdentifier] = useState('');
@@ -236,9 +236,9 @@ export function AuthScreen({ initialMode = 'login' }: AuthScreenProps) {
         </View>
 
         <View style={styles.serverFoot}>
-          <Ionicons name="cloud-done-outline" size={14} color={COLORS.inkMuted} />
-          <Text style={styles.serverText} numberOfLines={1}>
-            Server: {baseUrl.replace(/^https?:\/\//, '')}
+          <Ionicons name="shield-checkmark-outline" size={14} color={COLORS.emerald} />
+          <Text style={styles.serverText}>
+            Secured by Desikart • Encrypted Sign-In
           </Text>
         </View>
       </ScrollView>

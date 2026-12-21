@@ -72,8 +72,8 @@ export class DesiKartApiClient {
       } catch {
         throw new ApiError(
           res.ok
-            ? 'Unexpected response from server.'
-            : `Server returned HTTP ${res.status}. Pull latest backend changes on PythonAnywhere if /api/v1/ is missing.`,
+            ? 'Unexpected response. Please try again.'
+            : 'Service temporarily unavailable. Please try again in a moment.',
           res.status,
           'invalid_json'
         );
@@ -93,7 +93,7 @@ export class DesiKartApiClient {
         throw new ApiError('Request timed out. Check your internet connection.', 408, 'timeout');
       }
       throw new ApiError(
-        'Could not reach DesiKart server. Check your internet connection or API server URL.',
+        'Could not connect to Desikart. Please check your internet connection.',
         0,
         'network_error'
       );

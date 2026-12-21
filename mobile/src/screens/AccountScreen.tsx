@@ -25,7 +25,6 @@ export function AccountScreen() {
     setUserState,
     cartCount,
     wishlistIds,
-    baseUrl,
     updateInfo,
     pushScreen,
     resetToTab,
@@ -80,38 +79,23 @@ export function AccountScreen() {
     .map((p) => p[0]?.toUpperCase() || '')
     .join('');
 
-  const isLiveCloud = baseUrl.includes('pythonanywhere.com');
   const hasUpdate = Boolean(updateInfo?.update_available);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.topBar}>
         <Text style={styles.topTitle}>My Account</Text>
-        <View style={styles.topRight}>
-          <Pressable
-            onPress={() => {
-              hapticTap('light');
-              pushScreen({ name: 'settings' });
-            }}
-            style={styles.envPill}
-          >
-            <View
-              style={[styles.envDot, { backgroundColor: isLiveCloud ? COLORS.emerald : COLORS.gold }]}
-            />
-            <Text style={styles.envText}>{isLiveCloud ? 'Live API' : 'Local Dev'}</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              hapticTap('light');
-              pushScreen({ name: 'settings' });
-            }}
-            style={styles.gearBtn}
-            accessibilityLabel="Settings and App Updates"
-          >
-            <Ionicons name="settings-outline" size={20} color={COLORS.obsidian} />
-            {hasUpdate ? <View style={styles.gearDot} /> : null}
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={() => {
+            hapticTap('light');
+            pushScreen({ name: 'settings' });
+          }}
+          style={styles.gearBtn}
+          accessibilityLabel="Settings and App Updates"
+        >
+          <Ionicons name="settings-outline" size={20} color={COLORS.obsidian} />
+          {hasUpdate ? <View style={styles.gearDot} /> : null}
+        </Pressable>
       </View>
 
       <ScrollView
@@ -287,7 +271,7 @@ export function AccountScreen() {
             subtitle={
               hasUpdate
                 ? `New version v${updateInfo?.latest_version} ready to install`
-                : `In-app updates (v${APP_VERSION}), server & haptics`
+                : `App updates (v${APP_VERSION}) & preferences`
             }
             tag={hasUpdate ? 'UPDATE' : `v${APP_VERSION}`}
             tagHighlight={hasUpdate}
@@ -311,7 +295,7 @@ export function AccountScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.updateBannerTitle}>
-                DesiKart v{updateInfo.latest_version} Available
+                Desikart v{updateInfo.latest_version} Available
               </Text>
               <Text style={styles.updateBannerSub} numberOfLines={1}>
                 Tap to view changelog &amp; install direct update
@@ -435,27 +419,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.gold,
     borderWidth: 1.5,
     borderColor: COLORS.white,
-  },
-  envPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  envDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  envText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
   },
   scroll: {
     flex: 1,

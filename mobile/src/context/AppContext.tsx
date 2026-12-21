@@ -226,7 +226,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(AUTO_UPDATE_STORAGE_KEY),
           AsyncStorage.getItem(HAPTICS_STORAGE_KEY),
         ]);
-        const resolvedUrl = storedUrl || DEFAULT_API_BASE_URL;
+        const isLocalWeb =
+          Platform.OS === 'web' &&
+          typeof window !== 'undefined' &&
+          (window.location?.hostname === '127.0.0.1' || window.location?.hostname === 'localhost');
+        const resolvedUrl = (isLocalWeb && storedUrl) ? storedUrl : DEFAULT_API_BASE_URL;
         api.setBaseUrl(resolvedUrl);
         setBaseUrl(resolvedUrl);
         if (storedToken) {
