@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import InMemoryUploadedFile, UploadedFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .models import Category, Coupon, Order, Product, ProductVariant, SavedAddress
+from .models import AppRelease, Category, Coupon, Order, Product, ProductVariant, SavedAddress
 from .services.location_service import normalize_coordinate
 
 MAX_UPLOAD_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
@@ -687,4 +687,61 @@ class CouponForm(forms.ModelForm):
             value = cleaned.get('discount_value')
             if value is not None and value > 100:
                 self.add_error('discount_value', 'Percentage discount cannot exceed 100%.')
+        return cleaned
+
+
+class AppReleaseForm(forms.ModelForm):
+    class Meta:
+        model = AppRelease
+        fields = [
+            'version',
+            'build_number',
+            'platform',
+            'apk_download_url',
+            'ios_install_url',
+            'release_notes',
+            'is_mandatory',
+            'is_active',
+        ]
+        widgets = {
+            'version': forms.TextInput(
+                attrs={'class': 'dk-input', 'placeholder': 'e.g. 1.1.0'}
+            ),
+            'build_number': forms.NumberInput(
+                attrs={'class': 'dk-input', 'min': '1', 'placeholder': 'e.g. 2'}
+            ),
+            'platform': forms.Select(attrs={'class': 'dk-input'}),
+            'apk_download_url': forms.URLInput(
+                attrs={
+                    'class': 'dk-input',
+                    'placeholder': 'https://github.com/Ranadhir-das/desikart_shop/releases/download/v1.1.0/Desikart-v1.1.0.apk',
+                }
+            ),
+            'ios_install_url': forms.URLInput(
+                attrs={'class': 'dk-input', 'placeholder': 'Optional iOS TestFlight / direct link'}
+            ),
+            'release_notes': forms.Textarea(
+                attrs={
+                    'class': 'dk-input',
+                    'rows': 3,
+                    'placeholder': 'What is new in this release? (Shown inside Desikart mobile app)',
+                }
+            ),
+            'is_mandatory': forms.CheckboxInput(attrs={'class': 'dk-checkbox'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'dk-checkbox'}),
+        }
+
+    def clean_version(self):
+        raw = (self.cleaned_data.get('version') or '').strip().lstrip('vV')
+        if not re.fullmatch(r'\d+(\.\d+){1,2}', raw):
+            raise ValidationError('Enter a semantic version like 1.0.1 or 1.1.0.')
+        return raw
+
+    def clean(self):
+        cleaned = super().clean()
+        if not cleaned.get('apk_download_url') and not cleaned.get('ios_install_url'):
+            self.add_error(
+                'apk_download_url',
+                'Provide a direct APK download URL (e.g. GitHub Release asset link).',
+            )
         return cleaned

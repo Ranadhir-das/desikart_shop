@@ -28,6 +28,7 @@
         <a href="{% url 'admin_customers_list' %}" class="dk-admin-nav-link {% if active_section == 'customers' %}is-active{% endif %}">Customers</a>
         <a href="{% url 'admin_reviews_list' %}" class="dk-admin-nav-link {% if active_section == 'reviews' %}is-active{% endif %}">Reviews</a>
         <a href="{% url 'admin_coupons_manage' %}" class="dk-admin-nav-link {% if active_section == 'coupons' %}is-active{% endif %}">Coupons</a>
+        <a href="{% url 'admin_app_releases_manage' %}" class="dk-admin-nav-link {% if active_section == 'app_releases' %}is-active{% endif %}">App Releases</a>
         <a href="{% url 'admin_recommendations_analytics' %}" class="dk-admin-nav-link {% if active_section == 'recommendations' %}is-active{% endif %}">ML AI</a>
         <a href="{% url 'home' %}" class="dk-admin-nav-link">Storefront</a>
     </div>
@@ -118,6 +119,16 @@
                         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                     </svg>
                     <span>Recommender AI</span>
+                </a>
+                <a href="{% url 'admin_app_releases_manage' %}" class="dk-admin-nav-link {% if active_section == 'app_releases' %}is-active{% endif %}">
+                    <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+                        <line x1="12" y1="18" x2="12.01" y2="18"/>
+                    </svg>
+                    <span>Mobile App Releases</span>
+                    {% if nav_app_releases_count %}
+                        <span class="dk-nav-count is-gold">{{ nav_app_releases_count }}</span>
+                    {% endif %}
                 </a>
             </nav>
 

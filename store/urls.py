@@ -157,6 +157,17 @@ urlpatterns = [
     path('admin-panel/coupons/', views.admin_coupons_manage, name='admin_coupons_manage'),
     path('admin-panel/coupons/<int:coupon_id>/toggle/', views.admin_coupon_toggle, name='admin_coupon_toggle'),
     path('admin-panel/coupons/<int:coupon_id>/delete/', views.admin_coupon_delete, name='admin_coupon_delete'),
+    path('admin-panel/app-releases/', views.admin_app_releases_manage, name='admin_app_releases_manage'),
+    path(
+        'admin-panel/app-releases/<int:release_id>/toggle/',
+        views.admin_app_release_toggle,
+        name='admin_app_release_toggle',
+    ),
+    path(
+        'admin-panel/app-releases/<int:release_id>/delete/',
+        views.admin_app_release_delete,
+        name='admin_app_release_delete',
+    ),
     path(
         'admin-panel/recommendations/',
         views.admin_recommendations_analytics,

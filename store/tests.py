@@ -2322,6 +2322,51 @@ class MobileRestApiV1Tests(StoreTestMixin, TestCase):
         )
         self.assertFalse(cur_res.json()['update_available'])
 
+    def test_admin_studio_app_releases_workflow(self):
+        from store.models import AppRelease
+
+        staff = User.objects.create_user(
+            username='releaseadmin', password='StrongPassword123!', is_staff=True
+        )
+        self.client.force_login(staff)
+
+        get_res = self.client.get(reverse('admin_app_releases_manage'))
+        self.assertEqual(get_res.status_code, 200)
+        self.assertContains(get_res, 'Mobile App Releases')
+
+        post_res = self.client.post(
+            reverse('admin_app_releases_manage'),
+            {
+                'version': 'v1.2.0',
+                'build_number': '3',
+                'platform': 'android',
+                'apk_download_url': 'https://github.com/Ranadhir-das/desikart_shop/releases/download/v1.2.0/Desikart-v1.2.0.apk',
+                'release_notes': 'Faster checkout & bug fixes.',
+                'is_active': 'on',
+            },
+        )
+        self.assertRedirects(post_res, reverse('admin_app_releases_manage'))
+        rel = AppRelease.objects.get(version='1.2.0')
+        self.assertEqual(rel.build_number, 3)
+
+        # Live mobile API immediately reports update available for v1.0.0 apps
+        ver_res = self.client.get(
+            f"{reverse('api_v1_app_version')}?current_version=1.0.0&build_number=1&platform=android"
+        )
+        self.assertTrue(ver_res.json()['update_available'])
+        self.assertEqual(ver_res.json()['latest_version'], '1.2.0')
+
+        # Pausing release stops prompting users
+        self.client.post(reverse('admin_app_release_toggle', args=[rel.id]))
+        paused_res = self.client.get(
+            f"{reverse('api_v1_app_version')}?current_version=1.0.0&build_number=1&platform=android"
+        )
+        self.assertFalse(paused_res.json()['update_available'])
+
+        # Deleting removes cleanly
+        self.client.post(reverse('admin_app_release_delete', args=[rel.id]))
+        self.assertFalse(AppRelease.objects.filter(id=rel.id).exists())
+
 
 
 

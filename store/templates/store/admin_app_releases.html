@@ -1,0 +1,205 @@
+{% extends 'store/admin_base.html' %}
+
+{% block title %}Mobile App Releases — DesiKart Studio{% endblock %}
+{% block page_heading %}Mobile App Releases{% endblock %}
+
+{% block admin_content %}
+<section class="dk-kpi-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));" aria-label="Mobile release metrics">
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Latest Live Version</span>
+            <span class="dk-kpi-icon is-cobalt" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">
+            {% if latest_active %}v{{ latest_active.version }}{% else %}v1.0.0{% endif %}
+        </span>
+        <span class="dk-kpi-meta">
+            {% if latest_active %}Build {{ latest_active.build_number }} · {{ latest_active.get_platform_display }}{% else %}Default baseline (no DB release yet){% endif %}
+        </span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">Active Releases</span>
+            <span class="dk-kpi-icon is-green" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value">{{ active_releases_count }}</span>
+        <span class="dk-kpi-meta">{{ releases|length }} total release(s) logged</span>
+    </div>
+
+    <div class="dk-kpi-card">
+        <div class="dk-kpi-top">
+            <span class="dk-kpi-label">In-App Update API</span>
+            <span class="dk-kpi-icon is-gold" aria-hidden="true">
+                <svg class="dk-icon dk-icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </span>
+        </div>
+        <span class="dk-kpi-value" style="font-size: 16px;">Live &amp; Ready</span>
+        <span class="dk-kpi-meta">
+            <a href="{% url 'api_v1_app_version' %}?current_version=1.0.0&platform=android" target="_blank" rel="noopener" style="color: var(--cobalt); font-weight: 600;">
+                Test JSON response for v1.0.0 &#8599;
+            </a>
+        </span>
+    </div>
+</section>
+
+<div class="dk-admin-card" style="margin-bottom: 18px; background: #F8FAFF; border-color: #D7E5FF;">
+    <div style="font-size: 13.5px; color: #1E3A8A; line-height: 1.55;">
+        <strong>How In-App Updates Trigger:</strong> Installed apps running <code>v1.0.0 (Build 1)</code> automatically compare their version against your latest <strong>Active</strong> release below.
+        To notify users of an update, publish a higher version (e.g. <code>1.0.1</code> or <code>1.1.0</code>) or a higher build number (<code>2</code>+) along with your direct GitHub Releases <code>.apk</code> download URL.
+    </div>
+</div>
+
+<div class="dk-form-grid">
+    <section class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <h2 class="dk-admin-card-title">Published Mobile Releases ({{ releases|length }})</h2>
+        </div>
+
+        <div class="dk-table-wrap" tabindex="0" role="region" aria-label="Mobile releases table">
+            <table class="dk-table">
+                <thead>
+                    <tr>
+                        <th>Version</th>
+                        <th>Platform</th>
+                        <th>Download &amp; Notes</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in releases %}
+                    <tr>
+                        <td data-label="Version">
+                            <strong class="mono" style="font-size: 14px;">v{{ r.version }}</strong>
+                            <div class="mono" style="font-size: 11.5px; color: var(--ink-muted);">
+                                Build {{ r.build_number }}
+                                {% if r.is_mandatory %}
+                                    · <span style="color: var(--danger); font-weight: 700;">Mandatory</span>
+                                {% endif %}
+                            </div>
+                            <div style="font-size: 11px; color: var(--ink-muted);">{{ r.created_at|date:"d M Y" }}</div>
+                        </td>
+                        <td data-label="Platform">
+                            <span class="dk-badge dk-badge-neutral">{{ r.get_platform_display }}</span>
+                        </td>
+                        <td data-label="Download & Notes">
+                            {% if r.release_notes %}
+                                <div style="font-size: 12.5px; color: var(--ink); margin-bottom: 4px;">{{ r.release_notes|truncatechars:140 }}</div>
+                            {% endif %}
+                            {% if r.apk_download_url %}
+                                <a href="{{ r.apk_download_url }}" target="_blank" rel="noopener" style="font-size: 12px; color: var(--cobalt); font-weight: 600; word-break: break-all;">
+                                    APK Download Link &#8599;
+                                </a>
+                            {% endif %}
+                            {% if r.ios_install_url %}
+                                <div style="margin-top: 2px;">
+                                    <a href="{{ r.ios_install_url }}" target="_blank" rel="noopener" style="font-size: 12px; color: var(--cobalt); font-weight: 600;">
+                                        iOS Install Link &#8599;
+                                    </a>
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td data-label="Status">
+                            <form method="POST" action="{% url 'admin_app_release_toggle' r.id %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <button
+                                    type="submit"
+                                    class="dk-badge {% if r.is_active %}dk-badge-success{% else %}dk-badge-neutral{% endif %}"
+                                    style="border: none; cursor: pointer;"
+                                    title="Click to activate or pause this release"
+                                >
+                                    <span class="dk-badge-dot"></span>
+                                    {% if r.is_active %}Active{% else %}Paused{% endif %}
+                                </button>
+                            </form>
+                        </td>
+                        <td data-label="Actions">
+                            <form
+                                method="POST"
+                                action="{% url 'admin_app_release_delete' r.id %}"
+                                style="margin: 0;"
+                                data-confirm-title="Delete mobile release"
+                                data-confirm-message="Delete release v{{ r.version }} (Build {{ r.build_number }})?"
+                                data-confirm-label="Delete"
+                            >
+                                {% csrf_token %}
+                                <button type="submit" class="dk-btn dk-btn-danger dk-btn-sm">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--ink-muted); padding: 28px 12px;">
+                            No mobile releases published yet. Publish your next version on the right to notify installed Desikart apps.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="dk-admin-card">
+        <div class="dk-admin-card-head">
+            <h2 class="dk-admin-card-title">Publish New Mobile Release</h2>
+        </div>
+
+        <form method="POST">
+            {% csrf_token %}
+            <div class="dk-form-row-2">
+                <div class="dk-field">
+                    <label for="{{ form.version.id_for_label }}" class="dk-label">Version (e.g. 1.1.0)</label>
+                    {{ form.version }}
+                    {% for err in form.version.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                </div>
+                <div class="dk-field">
+                    <label for="{{ form.build_number.id_for_label }}" class="dk-label">Build Number</label>
+                    {{ form.build_number }}
+                    {% for err in form.build_number.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+                </div>
+            </div>
+
+            <div class="dk-field">
+                <label for="{{ form.platform.id_for_label }}" class="dk-label">Target Platform</label>
+                {{ form.platform }}
+            </div>
+
+            <div class="dk-field">
+                <label for="{{ form.apk_download_url.id_for_label }}" class="dk-label">Direct Android APK URL</label>
+                {{ form.apk_download_url }}
+                {% for err in form.apk_download_url.errors %}<span class="dk-field-error">{{ err }}</span>{% endfor %}
+            </div>
+
+            <div class="dk-field">
+                <label for="{{ form.ios_install_url.id_for_label }}" class="dk-label">iOS Install URL (optional)</label>
+                {{ form.ios_install_url }}
+            </div>
+
+            <div class="dk-field">
+                <label for="{{ form.release_notes.id_for_label }}" class="dk-label">What's New / Release Notes</label>
+                {{ form.release_notes }}
+            </div>
+
+            <div class="dk-form-row-2" style="margin-bottom: 14px;">
+                <label class="dk-checkbox-row" style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;">
+                    {{ form.is_active }}
+                    <span>Active (Live immediately)</span>
+                </label>
+                <label class="dk-checkbox-row" style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;">
+                    {{ form.is_mandatory }}
+                    <span>Important / Mandatory</span>
+                </label>
+            </div>
+
+            <button type="submit" class="dk-btn dk-btn-primary" style="width: 100%;">
+                Publish Mobile Release
+            </button>
+        </form>
+    </section>
+</div>
+{% endblock %}

@@ -18,6 +18,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from store.evaluation import evaluate_all_algorithms
 from store.forms import (
+    AppReleaseForm,
     CategoryForm,
     CouponForm,
     OrderStatusForm,
@@ -27,6 +28,7 @@ from store.forms import (
 )
 from store.models import (
     AdminNotification,
+    AppRelease,
     CartItem,
     Category,
     Coupon,
@@ -62,6 +64,7 @@ def _admin_nav_counts():
         'nav_customers_count': User.objects.filter(is_staff=False).count(),
         'nav_reviews_count': Review.objects.count(),
         'nav_coupons_count': Coupon.objects.filter(is_active=True).count(),
+        'nav_app_releases_count': AppRelease.objects.filter(is_active=True).count(),
         'nav_notifications': notif_payload,
         'nav_unread_notifications': notif_payload['unread_count'],
     }
@@ -1209,6 +1212,64 @@ def admin_coupon_delete(request, coupon_id):
     coupon.delete()
     messages.info(request, f'Promo code "{code}" deleted. Historical order discounts were preserved.')
     return redirect('admin_coupons_manage')
+
+
+@staff_member_required(login_url='user_login')
+def admin_app_releases_manage(request):
+    releases = list(AppRelease.objects.all())
+    latest_build = max((r.build_number for r in releases), default=1)
+    next_build = max(latest_build + 1, 2)
+
+    if request.method == 'POST':
+        form = AppReleaseForm(request.POST)
+        if form.is_valid():
+            rel = form.save()
+            messages.success(
+                request,
+                f'Mobile release v{rel.version} (Build {rel.build_number}) published! '
+                f'Installed older apps will now detect this update in Settings.',
+            )
+            return redirect('admin_app_releases_manage')
+    else:
+        form = AppReleaseForm(initial={'build_number': next_build, 'is_active': True})
+
+    active_releases = [r for r in releases if r.is_active]
+    latest_active = active_releases[0] if active_releases else None
+
+    return render(
+        request,
+        'store/admin_app_releases.html',
+        {
+            **_admin_nav_counts(),
+            'active_section': 'app_releases',
+            'form': form,
+            'releases': releases,
+            'latest_active': latest_active,
+            'active_releases_count': len(active_releases),
+            'next_build': next_build,
+        },
+    )
+
+
+@staff_member_required(login_url='user_login')
+@require_POST
+def admin_app_release_toggle(request, release_id):
+    rel = get_object_or_404(AppRelease, id=release_id)
+    rel.is_active = not rel.is_active
+    rel.save(update_fields=['is_active'])
+    state = 'activated' if rel.is_active else 'paused'
+    messages.info(request, f'Mobile release v{rel.version} (Build {rel.build_number}) {state}.')
+    return redirect('admin_app_releases_manage')
+
+
+@staff_member_required(login_url='user_login')
+@require_POST
+def admin_app_release_delete(request, release_id):
+    rel = get_object_or_404(AppRelease, id=release_id)
+    label = f'v{rel.version} (Build {rel.build_number})'
+    rel.delete()
+    messages.info(request, f'Mobile release {label} deleted.')
+    return redirect('admin_app_releases_manage')
 
 
 # ---------- Admin Studio Bell Notification APIs ----------
